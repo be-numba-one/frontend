@@ -25,22 +25,24 @@ npm run build
 ## Data tiruan dan backend asli
 
 Tanpa `VITE_API_URL`, aplikasi memakai data tiruan yang tersimpan di browser.
-Backend saat ini baru memiliki `GET /health`, jadi tetap pakai data tiruan sampai
-endpoint pesanan dan chat tersedia.
+Mode tiruan menerima username dan password apa saja yang tidak kosong.
+
+Untuk memakai backend asli, isi `VITE_API_URL` di `.env` dengan alamat backend
+(lokal: `http://localhost:3000`), lalu buat akun admin lewat petunjuk di README
+repo backend. Endpoint chat di backend saat ini masih tiruan.
 
 ## Struktur
 
 ```
-src/pages/        halaman publik dan admin
+src/pages/        halaman publik, login admin, dan admin
 src/components/   form pesanan, chat, notifikasi
 src/api/          mock.js (tiruan), http.js (asli), index.js (pemilih)
-src/lib/          aturan pesanan
-tests/            tes aturan pesanan
+src/lib/          aturan pesanan dan sesi login
+tests/            tes aturan pesanan dan login
 ```
 
 ## Belum selesai
 
-- Halaman admin belum memakai login.
 - Daftar layanan, status awal, dan batas pukul 13.00 masih asumsi.
 - Saat deploy, hosting perlu diarahkan agar semua alamat memuat `index.html`
   (supaya `/admin` tidak 404 ketika dimuat ulang).
