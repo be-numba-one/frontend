@@ -1,11 +1,134 @@
-import { useCallback, useEffect, useState } from 'react';
+import { useCallback, useEffect, useState, useSyncExternalStore } from 'react';
+import { Navigate, useNavigate } from 'react-router';
 
 import { api } from '../api/index.js';
 import Notice from '../components/Notice.jsx';
+import {
+  applyOrderStatusUpdate,
+  formatOrderTime,
+  isAdminLoggedIn,
+  logoutAdmin,
+  subscribeAdminAuth,
+} from '../lib/auth.js';
 import { STATUSES } from '../lib/orderRules.js';
 
-// PERHATIAN: halaman ini belum memakai login. Jangan dipakai dengan data asli.
-export default function AdminPage() {
+const STATUS_BADGE = {
+  dijemput: 'bg-amber-100 text-amber-900',
+  diproses: 'bg-sky-100 text-sky-900',
+  selesai: 'bg-green-100 text-green-900',
+};
+
+export function AdminDashboardView({
+  orders,
+  loading,
+  savingId,
+  notice,
+  onRefresh,
+  onLogout,
+  onChangeStatus,
+}) {
+  return (
+    <div className="space-y-4">
+      <div className="flex flex-wrap items-center justify-between gap-3">
+        <div>
+          <h1 className="text-lg font-semibold text-slate-900">Dashboard Admin</h1>
+          <p className="text-sm text-slate-600">Daftar pesanan pelanggan Cinta Laundry</p>
+        </div>
+        <div className="flex items-center gap-2">
+          <button
+            type="button"
+            onClick={onRefresh}
+            disabled={loading}
+            className="rounded border border-slate-300 bg-white px-3 py-2 text-sm font-medium text-slate-700 hover:bg-slate-50 disabled:opacity-60"
+          >
+            {loading ? 'Memuat...' : 'Muat ulang'}
+          </button>
+          <button
+            type="button"
+            onClick={onLogout}
+            className="rounded border border-red-200 bg-red-50 px-3 py-2 text-sm font-medium text-red-700 hover:bg-red-100"
+          >
+            Logout
+          </button>
+        </div>
+      </div>
+
+      {notice && <Notice type={notice.type}>{notice.message}</Notice>}
+      {loading && <Notice>Memuat pesanan...</Notice>}
+      {!loading && notice?.type !== 'error' && orders.length === 0 && (
+        <Notice>Belum ada pesanan.</Notice>
+      )}
+
+      {!loading && orders.length > 0 && (
+        <ul className="space-y-3">
+          {orders.map((order) => (
+            <li
+              key={order.id}
+              className="space-y-3 rounded-lg border border-slate-200 bg-white p-4 text-sm"
+            >
+              <div className="flex flex-wrap items-start justify-between gap-2">
+                <div>
+                  <p className="font-semibold text-slate-900">{order.customerName}</p>
+                  <p className="text-slate-600">No. HP: {order.phone}</p>
+                </div>
+                <div className="flex flex-wrap items-center gap-1.5">
+                  {order.sameDay && (
+                    <span className="rounded-full bg-amber-100 px-2.5 py-0.5 text-xs font-medium text-amber-900">
+                      Same Day
+                    </span>
+                  )}
+                  <span
+                    className={`rounded-full px-2.5 py-0.5 text-xs font-medium ${STATUS_BADGE[order.status] ?? 'bg-slate-100 text-slate-800'}`}
+                  >
+                    Status: {order.status}
+                  </span>
+                </div>
+              </div>
+
+              <div className="space-y-1 text-slate-700">
+                <p>
+                  <span className="font-medium text-slate-900">Layanan:</span> {order.service}
+                </p>
+                <p className="break-words">
+                  <span className="font-medium text-slate-900">Alamat:</span> {order.address}
+                </p>
+                <p className="text-xs text-slate-500">
+                  Waktu masuk: {formatOrderTime(order.createdAt)}
+                </p>
+              </div>
+
+              <div className="border-t border-slate-100 pt-2">
+                <label className="flex flex-wrap items-center gap-2 text-slate-800">
+                  <span className="font-medium">Ubah status</span>
+                  <select
+                    aria-label={`Ubah status pesanan ${order.customerName}`}
+                    className="rounded border border-slate-300 bg-white px-2.5 py-1.5 text-sm disabled:opacity-60"
+                    value={order.status}
+                    disabled={savingId === order.id}
+                    onChange={(event) => onChangeStatus(order.id, event.target.value)}
+                  >
+                    {STATUSES.map((status) => (
+                      <option key={status} value={status}>
+                        {status}
+                      </option>
+                    ))}
+                  </select>
+                  {savingId === order.id && (
+                    <span className="text-xs text-slate-500">Menyimpan...</span>
+                  )}
+                </label>
+              </div>
+            </li>
+          ))}
+        </ul>
+      )}
+    </div>
+  );
+}
+
+export default function AdminPage({ apiClient = api }) {
+  const navigate = useNavigate();
+  const loggedIn = useSyncExternalStore(subscribeAdminAuth, isAdminLoggedIn, isAdminLoggedIn);
   const [orders, setOrders] = useState([]);
   const [loading, setLoading] = useState(true);
   const [savingId, setSavingId] = useState(null);
@@ -15,26 +138,38 @@ export default function AdminPage() {
     setLoading(true);
     setNotice(null);
     try {
-      setOrders(await api.listOrders());
+      const list = await apiClient.listOrders();
+      setOrders(Array.isArray(list) ? list : []);
     } catch (error) {
+      if (error?.status === 401 || !isAdminLoggedIn()) return;
       setNotice({ type: 'error', message: error.message });
     } finally {
       setLoading(false);
     }
-  }, []);
+  }, [apiClient]);
 
   useEffect(() => {
+    if (!loggedIn) return;
     refresh();
-  }, [refresh]);
+  }, [loggedIn, refresh]);
+
+  if (!loggedIn) {
+    return <Navigate to="/admin/login" replace />;
+  }
+
+  function handleLogout() {
+    logoutAdmin(navigate);
+  }
 
   async function changeStatus(id, status) {
     setSavingId(id);
     setNotice(null);
     try {
-      const updated = await api.updateOrderStatus(id, status);
-      setOrders((current) => current.map((order) => (order.id === id ? updated : order)));
-      setNotice({ type: 'success', message: 'Status diperbarui.' });
+      const updated = await apiClient.updateOrderStatus(id, status);
+      setOrders((current) => applyOrderStatusUpdate(current, id, updated));
+      setNotice({ type: 'success', message: 'Status pesanan berhasil diperbarui.' });
     } catch (error) {
+      if (error?.status === 401 || !isAdminLoggedIn()) return;
       setNotice({ type: 'error', message: error.message });
     } finally {
       setSavingId(null);
@@ -42,39 +177,14 @@ export default function AdminPage() {
   }
 
   return (
-    <div className="space-y-4">
-      <div className="flex items-center justify-between">
-        <h1 className="text-lg font-semibold">Daftar pesanan</h1>
-        <button onClick={refresh} disabled={loading} className="rounded border border-slate-300 bg-white px-3 py-2 text-sm disabled:opacity-60">
-          Muat ulang
-        </button>
-      </div>
-      {notice && <Notice type={notice.type}>{notice.message}</Notice>}
-      {loading && <Notice>Memuat pesanan...</Notice>}
-      {!loading && notice?.type !== 'error' && orders.length === 0 && <Notice>Belum ada pesanan.</Notice>}
-      {!loading && (
-        <ul className="space-y-3">
-          {orders.map((order) => (
-            <li key={order.id} className="rounded-lg border border-slate-200 bg-white p-4 text-sm">
-              <p className="font-semibold">{order.customerName} · {order.phone}</p>
-              <p>{order.service}{order.sameDay && ' · same day'}</p>
-              <p className="break-words text-slate-600">{order.address}</p>
-              <label className="mt-2 flex items-center gap-2">
-                Status
-                <select
-                  className="rounded border border-slate-300 bg-white px-2 py-1"
-                  value={order.status}
-                  disabled={savingId === order.id}
-                  onChange={(event) => changeStatus(order.id, event.target.value)}
-                >
-                  {STATUSES.map((status) => <option key={status}>{status}</option>)}
-                </select>
-                {savingId === order.id && <span>Menyimpan...</span>}
-              </label>
-            </li>
-          ))}
-        </ul>
-      )}
-    </div>
+    <AdminDashboardView
+      orders={orders}
+      loading={loading}
+      savingId={savingId}
+      notice={notice}
+      onRefresh={refresh}
+      onLogout={handleLogout}
+      onChangeStatus={changeStatus}
+    />
   );
 }
