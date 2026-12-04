@@ -1,0 +1,138 @@
+import assert from 'node:assert/strict';
+import { fileURLToPath } from 'node:url';
+import { after, before, beforeEach, test } from 'node:test';
+import { createElement } from 'react';
+import { renderToStaticMarkup } from 'react-dom/server';
+import { MemoryRouter } from 'react-router';
+import { createServer } from 'vite';
+
+const frontendRoot = fileURLToPath(new URL('..', import.meta.url));
+
+let vite;
+let App;
+let AdminLoginView;
+let AdminDashboardView;
+let auth;
+
+before(async () => {
+  vite = await createServer({
+    root: frontendRoot,
+    logLevel: 'silent',
+    server: { middlewareMode: true },
+    appType: 'custom',
+  });
+
+  auth = await vite.ssrLoadModule('/src/lib/auth.js');
+  ({ default: App } = await vite.ssrLoadModule('/src/App.jsx'));
+  ({ AdminLoginView } = await vite.ssrLoadModule('/src/pages/AdminLoginPage.jsx'));
+  ({ AdminDashboardView } = await vite.ssrLoadModule('/src/pages/AdminPage.jsx'));
+});
+
+after(async () => {
+  await vite?.close();
+});
+
+beforeEach(() => {
+  auth.clearAdminToken();
+});
+
+function renderRoute(initialPath, apiClient) {
+  return renderToStaticMarkup(
+    createElement(
+      MemoryRouter,
+      { initialEntries: [initialPath] },
+      createElement(App, { apiClient }),
+    ),
+  );
+}
+
+test('halaman publik tetap utuh dan tidak terganggu oleh rute admin', () => {
+  const html = renderRoute('/');
+  assert.match(html, /Pesan jemput laundry/);
+  assert.match(html, /Tanya Cinta Laundry/);
+});
+
+test('rute /admin/login menampilkan form login admin lengkap beserta state loading dan error', () => {
+  const loginHtml = renderRoute('/admin/login');
+  assert.match(loginHtml, /Login Admin/);
+  assert.match(loginHtml, /name="username"/);
+  assert.match(loginHtml, /name="password"/);
+  assert.match(loginHtml, />Masuk</);
+
+  const errorAndLoadingHtml = renderToStaticMarkup(
+    createElement(AdminLoginView, {
+      username: 'admin',
+      password: '123',
+      error: 'Username atau password salah.',
+      loading: true,
+      onUsernameChange: () => {},
+      onPasswordChange: () => {},
+      onSubmit: () => {},
+    }),
+  );
+  assert.match(errorAndLoadingHtml, /Username atau password salah\./);
+  assert.match(errorAndLoadingHtml, /role="alert"/);
+  assert.match(errorAndLoadingHtml, />Memproses\.\.\.</);
+});
+
+test('rute /admin melindungi dashboard jika belum login dan menampilkannya setelah ada token', () => {
+  const unauthenticatedHtml = renderRoute('/admin');
+  assert.doesNotMatch(unauthenticatedHtml, /Dashboard Admin/);
+  assert.doesNotMatch(unauthenticatedHtml, /Logout/);
+
+  auth.setAdminToken('jwt-admin-aktif');
+  const authenticatedHtml = renderRoute('/admin');
+  assert.match(authenticatedHtml, /Dashboard Admin/);
+  assert.match(authenticatedHtml, /Logout/);
+  assert.match(authenticatedHtml, /Memuat pesanan\.\.\./);
+});
+
+test('AdminDashboardView menampilkan state kosong, detail pesanan lengkap, penanda Same Day, dan kontrol status', () => {
+  const emptyHtml = renderToStaticMarkup(
+    createElement(AdminDashboardView, {
+      orders: [],
+      loading: false,
+      savingId: null,
+      notice: null,
+      onRefresh: () => {},
+      onLogout: () => {},
+      onChangeStatus: () => {},
+    }),
+  );
+  assert.match(emptyHtml, /Belum ada pesanan\./);
+
+  const populatedHtml = renderToStaticMarkup(
+    createElement(AdminDashboardView, {
+      orders: [
+        {
+          id: 'ord-101',
+          customerName: 'Rina Putri',
+          phone: '081298765432',
+          address: 'Jl. Sudirman No. 45, Bandung',
+          service: 'Same day kiloan',
+          sameDay: true,
+          status: 'diproses',
+          createdAt: '2026-12-04T02:15:00.000Z',
+        },
+      ],
+      loading: false,
+      savingId: null,
+      notice: { type: 'success', message: 'Status pesanan berhasil diperbarui.' },
+      onRefresh: () => {},
+      onLogout: () => {},
+      onChangeStatus: () => {},
+    }),
+  );
+
+  assert.match(populatedHtml, /Rina Putri/);
+  assert.match(populatedHtml, /081298765432/);
+  assert.match(populatedHtml, /Jl\. Sudirman No\. 45, Bandung/);
+  assert.match(populatedHtml, /Same day kiloan/);
+  assert.match(populatedHtml, /Same Day/);
+  assert.match(populatedHtml, /Status: diproses/);
+  assert.match(populatedHtml, /09[.:]15 WIB/);
+  assert.match(populatedHtml, /Status pesanan berhasil diperbarui\./);
+  assert.match(populatedHtml, /<option value="dijemput"/);
+  assert.match(populatedHtml, /<option value="diproses" selected=""/);
+  assert.match(populatedHtml, /<option value="selesai"/);
+});

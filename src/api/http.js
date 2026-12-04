@@ -1,24 +1,74 @@
 import axios from 'axios';
 
-export function createHttpApi(baseURL) {
-  const client = axios.create({ baseURL, timeout: 15000 });
+import {
+  clearAdminToken,
+  getAdminToken,
+  handleUnauthorizedRedirect,
+} from '../lib/auth.js';
 
-  async function request(config) {
+export function createHttpApi(baseURL, options = {}) {
+  const {
+    adapter,
+    client = axios.create({ baseURL, timeout: 15000, adapter }),
+    getToken = getAdminToken,
+    clearToken = clearAdminToken,
+    onUnauthorized = handleUnauthorizedRedirect,
+  } = options;
+
+  async function request(config, { auth = false } = {}) {
+    const headers = { ...config.headers };
+    if (auth) {
+      const token = getToken();
+      if (token) {
+        headers.Authorization = `Bearer ${token}`;
+      }
+    }
+
     try {
-      const response = await client(config);
+      const response = await client({ ...config, headers });
       return response.data.data;
     } catch (error) {
-      throw new Error(
+      const status = error.response?.status;
+      if (status === 401) {
+        clearToken();
+        if (auth) {
+          onUnauthorized();
+        }
+      }
+
+      const failure = new Error(
         error.response?.data?.error?.message ?? 'Tidak bisa terhubung ke server. Coba lagi.',
       );
+      failure.status = status;
+      failure.code = error.response?.data?.error?.code;
+      failure.fields = error.response?.data?.error?.fields;
+      throw failure;
     }
   }
 
   return {
+    login: async ({ username, password }) => {
+      const data = await request({
+        method: 'post',
+        url: '/api/v1/auth/login',
+        data: { username, password },
+      });
+      if (typeof data?.token !== 'string' || !data.token.trim()) {
+        throw new Error('Respons login tidak memuat token yang valid.');
+      }
+      return { token: data.token };
+    },
     createOrder: (data) => request({ method: 'post', url: '/api/v1/orders', data }),
-    listOrders: () => request({ url: '/api/v1/orders' }),
+    listOrders: () => request({ method: 'get', url: '/api/v1/orders' }, { auth: true }),
     updateOrderStatus: (id, status) =>
-      request({ method: 'patch', url: `/api/v1/orders/${encodeURIComponent(id)}/status`, data: { status } }),
+      request(
+        {
+          method: 'patch',
+          url: `/api/v1/orders/${encodeURIComponent(id)}/status`,
+          data: { status },
+        },
+        { auth: true },
+      ),
     sendChat: (message) => request({ method: 'post', url: '/api/v1/chat', data: { message } }),
   };
 }

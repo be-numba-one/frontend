@@ -1,9 +1,24 @@
 // Tiruan backend, bentuk datanya mengikuti docs/api-contract.md di repository backend.
+import {
+  clearAdminToken,
+  getAdminToken,
+  handleUnauthorizedRedirect,
+} from '../lib/auth.js';
 import { isSameDayOpen } from '../lib/orderRules.js';
 
 const KEY = 'cinta-laundry-mock-orders';
 const wait = () => new Promise((resolve) => setTimeout(resolve, 600));
 let memory = [];
+
+function requireMockAdmin() {
+  if (!getAdminToken()) {
+    clearAdminToken();
+    handleUnauthorizedRedirect();
+    const error = new Error('Akses admin ditolak.');
+    error.status = 401;
+    throw error;
+  }
+}
 
 function load() {
   try {
@@ -22,23 +37,38 @@ function save(orders) {
   }
 }
 
+export async function login({ username, password } = {}) {
+  await wait();
+  if (!username?.trim() || !password?.trim()) {
+    throw new Error('Username dan password wajib diisi.');
+  }
+  return { token: 'mock-admin-token' };
+}
+
 export async function createOrder(input) {
   await wait();
   if (input.sameDay && !isSameDayOpen()) {
     throw new Error('Same day hanya diterima pukul 08.00 sampai 13.00 WIB.');
   }
-  const order = { ...input, id: crypto.randomUUID(), status: 'dijemput' };
+  const order = {
+    ...input,
+    id: crypto.randomUUID(),
+    status: 'dijemput',
+    createdAt: new Date().toISOString(),
+  };
   save([order, ...load()]);
   return order;
 }
 
 export async function listOrders() {
   await wait();
+  requireMockAdmin();
   return load();
 }
 
 export async function updateOrderStatus(id, status) {
   await wait();
+  requireMockAdmin();
   const orders = load().map((order) => (order.id === id ? { ...order, status } : order));
   save(orders);
   return orders.find((order) => order.id === id);

@@ -1,13 +1,24 @@
-import { Link, NavLink, Route, Routes } from 'react-router';
+import { useEffect } from 'react';
+import { Link, NavLink, Route, Routes, useNavigate } from 'react-router';
 
-import { isMock } from './api/index.js';
+import { api, isMock } from './api/index.js';
+import { registerUnauthorizedHandler } from './lib/auth.js';
+import AdminLoginPage from './pages/AdminLoginPage.jsx';
 import AdminPage from './pages/AdminPage.jsx';
 import PublicPage from './pages/PublicPage.jsx';
 
 const navClass = ({ isActive }) =>
   `rounded px-3 py-2 text-sm font-medium ${isActive ? 'bg-sky-700 text-white' : 'text-slate-700 hover:bg-slate-100'}`;
 
-export default function App() {
+export default function App({ apiClient = api }) {
+  const navigate = useNavigate();
+
+  useEffect(() => {
+    return registerUnauthorizedHandler(() => {
+      navigate('/admin/login', { replace: true });
+    });
+  }, [navigate]);
+
   return (
     <>
       {isMock && (
@@ -27,7 +38,8 @@ export default function App() {
       <main className="mx-auto max-w-3xl px-4 py-6">
         <Routes>
           <Route path="/" element={<PublicPage />} />
-          <Route path="/admin" element={<AdminPage />} />
+          <Route path="/admin/login" element={<AdminLoginPage apiClient={apiClient} />} />
+          <Route path="/admin" element={<AdminPage apiClient={apiClient} />} />
           <Route
             path="*"
             element={<p>Halaman tidak ditemukan. <Link to="/" className="text-sky-700 underline">Kembali</Link></p>}
