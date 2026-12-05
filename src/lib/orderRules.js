@@ -1,14 +1,5 @@
 // Nilai di file ini masih sementara, menunggu kesepakatan tim (lihat kontrak API).
 
-// Contoh saja. Acuan resmi: knowledge_base/kb.json di repository data-science.
-export const SERVICES = [
-  'Cuci setrika kiloan 3 hari',
-  'Cuci setrika kiloan 2 hari',
-  'Cuci setrika kiloan 1 hari',
-  'Same day kiloan',
-  'Kemeja 3 hari',
-];
-
 export const STATUSES = ['dijemput', 'diproses', 'selesai'];
 
 const OPEN_MINUTE = 8 * 60;

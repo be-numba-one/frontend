@@ -6,6 +6,7 @@ import { registerUnauthorizedHandler } from './lib/auth.js';
 import AdminLoginPage from './pages/AdminLoginPage.jsx';
 import AdminPage from './pages/AdminPage.jsx';
 import PublicPage from './pages/PublicPage.jsx';
+import ServicesPage from './pages/ServicesPage.jsx';
 
 const navClass = ({ isActive }) =>
   `rounded px-3 py-2.5 text-sm font-medium ${isActive ? 'bg-sky-700 text-white' : 'text-slate-700 hover:bg-slate-100'}`;
@@ -31,6 +32,7 @@ export default function App({ apiClient = api }) {
           <Link to="/" className="font-semibold">Cinta Laundry</Link>
           <nav className="flex gap-1">
             <NavLink to="/" end className={navClass}>Pesan</NavLink>
+            <NavLink to="/layanan" className={navClass}>Harga</NavLink>
             <NavLink to="/admin" className={navClass}>Admin</NavLink>
           </nav>
         </div>
@@ -38,6 +40,7 @@ export default function App({ apiClient = api }) {
       <main className="mx-auto max-w-3xl px-4 py-6">
         <Routes>
           <Route path="/" element={<PublicPage />} />
+          <Route path="/layanan" element={<ServicesPage />} />
           <Route path="/admin/login" element={<AdminLoginPage apiClient={apiClient} />} />
           <Route path="/admin" element={<AdminPage apiClient={apiClient} />} />
           <Route
