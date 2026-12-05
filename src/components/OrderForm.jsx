@@ -1,11 +1,19 @@
-import { useState } from 'react';
+import { useEffect, useRef, useState } from 'react';
 
 import { api } from '../api/index.js';
-import { isSameDayOpen, SERVICES, validateOrder } from '../lib/orderRules.js';
+import {
+  isSameDayOpen,
+  isSameDayService,
+  SERVICES,
+  serverFieldErrors,
+  toOrderPayload,
+  validateOrder,
+} from '../lib/orderRules.js';
 import Notice from './Notice.jsx';
 
 const EMPTY = { customerName: '', phone: '', address: '', service: '', sameDay: false };
-const input = 'mt-1 w-full rounded border border-slate-300 bg-white px-3 py-2';
+const input =
+  'mt-1 w-full rounded border border-slate-300 bg-white px-3 py-2 aria-invalid:border-red-600';
 
 function Field({ label, error, children }) {
   return (
@@ -17,31 +25,62 @@ function Field({ label, error, children }) {
   );
 }
 
+function sameDayHint(open, fromService) {
+  if (!open) return 'Hanya bisa dipilih pukul 08.00 sampai 13.00 WIB.';
+  if (fromService) return 'Otomatis aktif untuk layanan ini.';
+  return 'Tersedia sampai pukul 13.00 WIB.';
+}
+
 export default function OrderForm() {
   const [form, setForm] = useState(EMPTY);
   const [errors, setErrors] = useState({});
   const [result, setResult] = useState(null);
   const [loading, setLoading] = useState(false);
+  const formRef = useRef(null);
+  const focusError = useRef(false);
   const sameDayOpen = isSameDayOpen();
+  const sameDayService = isSameDayService(form.service);
+  const sameDayChecked = form.sameDay || sameDayService;
+
+  // Setelah kirim gagal, arahkan pelanggan ke kolom pertama yang bermasalah.
+  useEffect(() => {
+    if (!focusError.current || loading) return;
+    focusError.current = false;
+    formRef.current?.querySelector('[aria-invalid="true"]')?.focus();
+  }, [errors, loading]);
+
+  function showErrors(found) {
+    focusError.current = Object.keys(found).length > 0;
+    setErrors(found);
+  }
 
   const set = (name) => (event) => {
     const value = name === 'sameDay' ? event.target.checked : event.target.value;
     setForm((current) => ({ ...current, [name]: value }));
+    setErrors((current) => {
+      const next = { ...current };
+      delete next[name];
+      // Pesan same day bergantung pada pilihan layanan.
+      if (name === 'service') delete next.sameDay;
+      return next;
+    });
   };
 
   async function submit(event) {
     event.preventDefault();
-    const found = validateOrder(form);
-    setErrors(found);
+    const order = toOrderPayload(form);
+    const found = validateOrder(order);
+    showErrors(found);
     setResult(null);
     if (Object.keys(found).length > 0) return;
 
     setLoading(true);
     try {
-      await api.createOrder(form);
+      await api.createOrder(order);
       setForm(EMPTY);
       setResult({ type: 'success', message: 'Pesanan diterima. Admin akan mengatur penjemputan.' });
     } catch (error) {
+      showErrors(serverFieldErrors(error, order));
       setResult({ type: 'error', message: error.message });
     } finally {
       setLoading(false);
@@ -49,32 +88,40 @@ export default function OrderForm() {
   }
 
   return (
-    <form id="form-pesanan" onSubmit={submit} noValidate className="space-y-4 rounded-lg border border-slate-200 bg-white p-4">
+    <form id="form-pesanan" ref={formRef} onSubmit={submit} noValidate className="space-y-4 rounded-lg border border-slate-200 bg-white p-4">
       <h2 className="text-lg font-semibold">Pesan jemput laundry</h2>
       <Field label="Nama" error={errors.customerName}>
-        <input className={input} value={form.customerName} onChange={set('customerName')} autoComplete="name" />
+        <input className={input} maxLength={100} aria-invalid={Boolean(errors.customerName)} value={form.customerName} onChange={set('customerName')} autoComplete="name" />
       </Field>
       <Field label="Nomor HP" error={errors.phone}>
-        <input className={input} value={form.phone} onChange={set('phone')} inputMode="tel" autoComplete="tel" />
+        <input className={input} maxLength={16} aria-invalid={Boolean(errors.phone)} value={form.phone} onChange={set('phone')} inputMode="tel" autoComplete="tel" />
       </Field>
       <Field label="Alamat jemput" error={errors.address}>
-        <textarea className={input} rows="3" value={form.address} onChange={set('address')} />
+        <textarea className={input} rows="3" maxLength={500} aria-invalid={Boolean(errors.address)} value={form.address} onChange={set('address')} />
       </Field>
       <Field label="Layanan" error={errors.service}>
-        <select className={input} value={form.service} onChange={set('service')}>
+        <select className={input} aria-invalid={Boolean(errors.service)} value={form.service} onChange={set('service')}>
           <option value="">Pilih layanan</option>
           {SERVICES.map((service) => <option key={service}>{service}</option>)}
         </select>
       </Field>
-      <label className="flex items-start gap-2 text-sm">
-        <input type="checkbox" className="mt-1" checked={form.sameDay} onChange={set('sameDay')} disabled={!sameDayOpen && !form.sameDay} />
-        <span>
-          Selesai di hari yang sama
-          <span className="block text-slate-500">
-            {sameDayOpen ? 'Tersedia sampai pukul 13.00 WIB.' : 'Hanya bisa dipilih pukul 08.00 sampai 13.00 WIB.'}
+      <div>
+        <label className="flex items-start gap-2 text-sm">
+          <input
+            type="checkbox"
+            className="mt-1"
+            checked={sameDayChecked}
+            onChange={set('sameDay')}
+            disabled={sameDayService || (!sameDayOpen && !form.sameDay)}
+            aria-invalid={Boolean(errors.sameDay)}
+          />
+          <span>
+            Selesai di hari yang sama
+            <span className="block text-slate-500">{sameDayHint(sameDayOpen, sameDayService)}</span>
           </span>
-        </span>
-      </label>
+        </label>
+        {errors.sameDay && <span className="mt-1 block text-sm text-red-700">{errors.sameDay}</span>}
+      </div>
       {result && <Notice type={result.type}>{result.message}</Notice>}
       <button disabled={loading} className="w-full rounded bg-sky-700 px-4 py-2 font-medium text-white disabled:opacity-60">
         {loading ? 'Mengirim...' : 'Kirim pesanan'}

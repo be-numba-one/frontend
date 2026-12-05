@@ -4,7 +4,7 @@ import {
   getAdminToken,
   handleUnauthorizedRedirect,
 } from '../lib/auth.js';
-import { isSameDayOpen } from '../lib/orderRules.js';
+import { isSameDayOpen, SAME_DAY_CLOSED_MESSAGE } from '../lib/orderRules.js';
 
 const KEY = 'cinta-laundry-mock-orders';
 const wait = () => new Promise((resolve) => setTimeout(resolve, 600));
@@ -48,7 +48,9 @@ export async function login({ username, password } = {}) {
 export async function createOrder(input) {
   await wait();
   if (input.sameDay && !isSameDayOpen()) {
-    throw new Error('Same day hanya diterima pukul 08.00 sampai 13.00 WIB.');
+    const error = new Error(SAME_DAY_CLOSED_MESSAGE);
+    error.code = 'SAME_DAY_CLOSED';
+    throw error;
   }
   const order = {
     ...input,

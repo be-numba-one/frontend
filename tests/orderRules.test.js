@@ -1,7 +1,13 @@
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
 
-import { isSameDayOpen, validateOrder } from '../src/lib/orderRules.js';
+import {
+  isSameDayOpen,
+  isSameDayService,
+  serverFieldErrors,
+  toOrderPayload,
+  validateOrder,
+} from '../src/lib/orderRules.js';
 
 // WIB = UTC+7.
 const wib = (time) => new Date(`2026-12-04T${time}:00+07:00`);
@@ -20,5 +26,32 @@ test('form kosong menghasilkan empat error', () => {
 
 test('pesanan lengkap lolos validasi', () => {
   const order = { customerName: 'Budi', phone: '081200000000', address: 'Jalan Contoh 1', service: 'Same day kiloan' };
-  assert.deepEqual(validateOrder(order), {});
+  assert.deepEqual(validateOrder(order, wib('10:00')), {});
+});
+
+const base = { customerName: 'Budi', phone: '081200000000', address: 'Jalan Contoh 1', sameDay: false };
+
+test('layanan same day otomatis menandai pesanan sebagai same day', () => {
+  assert.equal(isSameDayService('Same day kiloan'), true);
+  assert.equal(isSameDayService('Cuci setrika kiloan 1 hari'), false);
+  assert.equal(toOrderPayload({ ...base, service: 'Same day kiloan' }).sameDay, true);
+  assert.equal(toOrderPayload({ ...base, service: 'Kemeja 3 hari' }).sameDay, false);
+});
+
+test('di luar jam, error menempel pada kolom penyebabnya', () => {
+  const byService = validateOrder({ ...base, service: 'Same day kiloan' }, wib('14:00'));
+  assert.deepEqual(Object.keys(byService), ['service']);
+
+  const byCheckbox = validateOrder({ ...base, service: 'Kemeja 3 hari', sameDay: true }, wib('14:00'));
+  assert.deepEqual(Object.keys(byCheckbox), ['sameDay']);
+
+  assert.deepEqual(validateOrder({ ...base, service: 'Kemeja 3 hari' }, wib('14:00')), {});
+});
+
+test('error dari server dipetakan ke kolom', () => {
+  assert.deepEqual(serverFieldErrors({ fields: { phone: 'Nomor HP tidak valid.' } }), { phone: 'Nomor HP tidak valid.' });
+  const closed = { code: 'SAME_DAY_CLOSED', message: 'Tutup.' };
+  assert.deepEqual(serverFieldErrors(closed, { service: 'Kemeja 3 hari' }), { sameDay: 'Tutup.' });
+  assert.deepEqual(serverFieldErrors(closed, { service: 'Same day kiloan' }), { service: 'Tutup.' });
+  assert.deepEqual(serverFieldErrors(new Error('Tidak bisa terhubung.')), {});
 });
