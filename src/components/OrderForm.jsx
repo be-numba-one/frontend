@@ -13,7 +13,7 @@ import Notice from './Notice.jsx';
 
 const EMPTY = { customerName: '', phone: '', address: '', service: '', sameDay: false };
 const input =
-  'mt-1 w-full rounded border border-slate-300 bg-white px-3 py-2 aria-invalid:border-red-600';
+  'mt-1 w-full rounded border border-slate-300 bg-white px-3 py-2 text-base font-normal aria-invalid:border-red-600';
 
 function Field({ label, error, children }) {
   return (
@@ -106,10 +106,10 @@ export default function OrderForm() {
         </select>
       </Field>
       <div>
-        <label className="flex items-start gap-2 text-sm">
+        <label className="flex items-start gap-2.5 text-sm">
           <input
             type="checkbox"
-            className="mt-1"
+            className="mt-0.5 h-5 w-5 shrink-0 accent-sky-700"
             checked={sameDayChecked}
             onChange={set('sameDay')}
             disabled={sameDayService || (!sameDayOpen && !form.sameDay)}

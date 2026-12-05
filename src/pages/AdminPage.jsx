@@ -39,14 +39,14 @@ export function AdminDashboardView({
             type="button"
             onClick={onRefresh}
             disabled={loading}
-            className="rounded border border-slate-300 bg-white px-3 py-2 text-sm font-medium text-slate-700 hover:bg-slate-50 disabled:opacity-60"
+            className="rounded border border-slate-300 bg-white px-3 py-2.5 text-sm font-medium text-slate-700 hover:bg-slate-50 disabled:opacity-60"
           >
             {loading ? 'Memuat...' : 'Muat ulang'}
           </button>
           <button
             type="button"
             onClick={onLogout}
-            className="rounded border border-red-200 bg-red-50 px-3 py-2 text-sm font-medium text-red-700 hover:bg-red-100"
+            className="rounded border border-red-200 bg-red-50 px-3 py-2.5 text-sm font-medium text-red-700 hover:bg-red-100"
           >
             Logout
           </button>
@@ -67,9 +67,9 @@ export function AdminDashboardView({
               className="space-y-3 rounded-lg border border-slate-200 bg-white p-4 text-sm"
             >
               <div className="flex flex-wrap items-start justify-between gap-2">
-                <div>
-                  <p className="font-semibold text-slate-900">{order.customerName}</p>
-                  <p className="text-slate-600">No. HP: {order.phone}</p>
+                <div className="min-w-0 max-w-full">
+                  <p className="break-words font-semibold text-slate-900">{order.customerName}</p>
+                  <p className="break-words text-slate-600">No. HP: {order.phone}</p>
                 </div>
                 <div className="flex flex-wrap items-center gap-1.5">
                   {order.sameDay && (
@@ -102,7 +102,7 @@ export function AdminDashboardView({
                   <span className="font-medium">Ubah status</span>
                   <select
                     aria-label={`Ubah status pesanan ${order.customerName}`}
-                    className="rounded border border-slate-300 bg-white px-2.5 py-1.5 text-sm disabled:opacity-60"
+                    className="rounded border border-slate-300 bg-white px-3 py-2 text-base font-normal disabled:opacity-60"
                     value={order.status}
                     disabled={savingId === order.id}
                     onChange={(event) => onChangeStatus(order.id, event.target.value)}

@@ -38,7 +38,7 @@ export default function ChatBox() {
         {messages.length === 0 && <li className="text-sm text-slate-500">Contoh: "berapa harga cuci setrika?"</li>}
         {messages.map((item, index) => (
           <li key={index} className={item.from === 'user' ? 'text-right' : ''}>
-            <span className={`inline-block rounded-lg px-3 py-2 text-sm ${item.from === 'user' ? 'bg-sky-700 text-white' : 'bg-slate-100'}`}>
+            <span className={`inline-block max-w-full break-words rounded-lg px-3 py-2 text-sm ${item.from === 'user' ? 'bg-sky-700 text-white' : 'bg-slate-100'}`}>
               {item.text}
             </span>
             {item.action === 'open_order_form' && (
