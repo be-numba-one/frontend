@@ -52,6 +52,18 @@ test('halaman publik tetap utuh dan tidak terganggu oleh rute admin', () => {
   assert.match(html, /Tanya Cinta Laundry/);
 });
 
+test('rute /layanan menampilkan harga, dan form memuat semua layanan', () => {
+  const page = renderRoute('/layanan');
+  assert.match(page, /Layanan dan harga/);
+  assert.match(page, /Rp6\.000\/kg/);
+  assert.match(page, /Rp13\.000\/set/);
+  assert.match(page, /Tanya admin/);
+
+  const form = renderRoute('/');
+  assert.equal(form.match(/<option>/g).length, 17);
+  assert.match(form, /href="\/layanan"/);
+});
+
 test('rute /admin/login menampilkan form login admin lengkap beserta state loading dan error', () => {
   const loginHtml = renderRoute('/admin/login');
   assert.match(loginHtml, /Login Admin/);

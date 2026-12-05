@@ -1,10 +1,11 @@
 import { useEffect, useRef, useState } from 'react';
+import { Link } from 'react-router';
 
 import { api } from '../api/index.js';
+import { SERVICE_GROUPS } from '../lib/catalog.js';
 import {
   isSameDayOpen,
   isSameDayService,
-  SERVICES,
   serverFieldErrors,
   toOrderPayload,
   validateOrder,
@@ -102,9 +103,16 @@ export default function OrderForm() {
       <Field label="Layanan" error={errors.service}>
         <select className={input} aria-invalid={Boolean(errors.service)} value={form.service} onChange={set('service')}>
           <option value="">Pilih layanan</option>
-          {SERVICES.map((service) => <option key={service}>{service}</option>)}
+          {SERVICE_GROUPS.map((group) => (
+            <optgroup key={group.title} label={group.title}>
+              {group.items.map((item) => <option key={item.name}>{item.name}</option>)}
+            </optgroup>
+          ))}
         </select>
       </Field>
+      <p className="text-sm">
+        <Link to="/layanan" className="text-sky-700 underline">Lihat harga dan lama pengerjaan</Link>
+      </p>
       <div>
         <label className="flex items-start gap-2.5 text-sm">
           <input
