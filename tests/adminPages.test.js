@@ -75,6 +75,63 @@ test('rute /admin/login menampilkan form login admin lengkap beserta state loadi
   assert.match(errorAndLoadingHtml, />Memproses\.\.\.</);
 });
 
+test('tombol Show/Hide Password mengubah tipe input antara password dan text tanpa men-submit form', () => {
+  function findToggleButton(node) {
+    if (!node || typeof node !== 'object') return null;
+    if (node.type === 'button' && node.props?.type === 'button') return node;
+    const children = Array.isArray(node.props?.children)
+      ? node.props.children
+      : [node.props?.children];
+    for (const child of children) {
+      const found = findToggleButton(child);
+      if (found) return found;
+    }
+    return null;
+  }
+
+  const defaultRouteHtml = renderRoute('/admin/login');
+  assert.match(defaultRouteHtml, /type="password"[^>]*name="password"/);
+  assert.match(defaultRouteHtml, /type="button"[^>]*aria-label="Tampilkan password"/);
+
+  let showPassword = false;
+  let submitted = false;
+  const renderView = () =>
+    AdminLoginView({
+      username: 'admin',
+      password: 'Rahasia123!',
+      showPassword,
+      error: '',
+      loading: false,
+      onUsernameChange: () => {},
+      onPasswordChange: () => {},
+      onTogglePassword: () => {
+        showPassword = !showPassword;
+      },
+      onSubmit: () => {
+        submitted = true;
+      },
+    });
+
+  const initialTree = renderView();
+  assert.match(renderToStaticMarkup(initialTree), /type="password"[^>]*name="password"/);
+  assert.match(renderToStaticMarkup(initialTree), />Lihat</);
+
+  const toggleBtn = findToggleButton(initialTree);
+  assert.ok(toggleBtn);
+  assert.equal(toggleBtn.props.type, 'button');
+  toggleBtn.props.onClick();
+  assert.equal(submitted, false);
+
+  const visibleTree = renderView();
+  const visibleHtml = renderToStaticMarkup(visibleTree);
+  assert.match(visibleHtml, /type="text"[^>]*name="password"/);
+  assert.match(visibleHtml, /aria-label="Sembunyikan password"/);
+  assert.match(visibleHtml, />Tutup</);
+
+  findToggleButton(visibleTree).props.onClick();
+  assert.match(renderToStaticMarkup(renderView()), /type="password"[^>]*name="password"/);
+});
+
 test('rute /admin melindungi dashboard jika belum login dan menampilkannya setelah ada token', () => {
   const unauthenticatedHtml = renderRoute('/admin');
   assert.doesNotMatch(unauthenticatedHtml, /Dashboard Admin/);

@@ -8,7 +8,7 @@ import AdminPage from './pages/AdminPage.jsx';
 import PublicPage from './pages/PublicPage.jsx';
 
 const navClass = ({ isActive }) =>
-  `rounded px-3 py-2 text-sm font-medium ${isActive ? 'bg-sky-700 text-white' : 'text-slate-700 hover:bg-slate-100'}`;
+  `rounded px-3 py-2.5 text-sm font-medium ${isActive ? 'bg-sky-700 text-white' : 'text-slate-700 hover:bg-slate-100'}`;
 
 export default function App({ apiClient = api }) {
   const navigate = useNavigate();
