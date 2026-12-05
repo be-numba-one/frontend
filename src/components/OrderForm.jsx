@@ -12,7 +12,7 @@ import {
 } from '../lib/orderRules.js';
 import Notice from './Notice.jsx';
 
-const EMPTY = { customerName: '', phone: '', address: '', service: '', sameDay: false };
+const EMPTY = { customerName: '', phone: '', address: '', service: '', sameDay: false, notes: '' };
 const input =
   'mt-1 w-full rounded border border-slate-300 bg-white px-3 py-2 text-base font-normal aria-invalid:border-red-600';
 
@@ -130,6 +130,9 @@ export default function OrderForm() {
         </label>
         {errors.sameDay && <span className="mt-1 block text-sm text-red-700">{errors.sameDay}</span>}
       </div>
+      <Field label="Catatan (opsional)" error={errors.notes}>
+        <textarea className={input} rows="2" maxLength={500} aria-invalid={Boolean(errors.notes)} value={form.notes} onChange={set('notes')} placeholder="Contoh: patokan rumah atau pakaian yang mudah luntur" />
+      </Field>
       {result && <Notice type={result.type}>{result.message}</Notice>}
       <button disabled={loading} className="w-full rounded bg-sky-700 px-4 py-2 font-medium text-white disabled:opacity-60">
         {loading ? 'Mengirim...' : 'Kirim pesanan'}

@@ -92,6 +92,11 @@ export function AdminDashboardView({
                 <p className="break-words">
                   <span className="font-medium text-slate-900">Alamat:</span> {order.address}
                 </p>
+                {order.notes && (
+                  <p className="whitespace-pre-line break-words">
+                    <span className="font-medium text-slate-900">Catatan:</span> {order.notes}
+                  </p>
+                )}
                 <p className="text-xs text-slate-500">
                   Waktu masuk: {formatOrderTime(order.createdAt)}
                 </p>

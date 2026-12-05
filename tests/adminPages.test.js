@@ -52,6 +52,10 @@ test('halaman publik tetap utuh dan tidak terganggu oleh rute admin', () => {
   assert.match(html, /Tanya Cinta Laundry/);
 });
 
+test('form pesanan menyediakan kolom catatan opsional', () => {
+  assert.match(renderRoute('/'), /Catatan \(opsional\)/);
+});
+
 test('rute /layanan menampilkan harga, dan form memuat semua layanan', () => {
   const page = renderRoute('/layanan');
   assert.match(page, /Layanan dan harga/);
@@ -180,6 +184,7 @@ test('AdminDashboardView menampilkan state kosong, detail pesanan lengkap, penan
           address: 'Jl. Sudirman No. 45, Bandung',
           service: 'Same day kiloan',
           sameDay: true,
+          notes: 'Pagar warna hijau',
           status: 'diproses',
           createdAt: '2026-12-04T02:15:00.000Z',
         },
@@ -194,6 +199,7 @@ test('AdminDashboardView menampilkan state kosong, detail pesanan lengkap, penan
   );
 
   assert.match(populatedHtml, /Rina Putri/);
+  assert.match(populatedHtml, /Catatan:<\/span> Pagar warna hijau/);
   assert.match(populatedHtml, /081298765432/);
   assert.match(populatedHtml, /Jl\. Sudirman No\. 45, Bandung/);
   assert.match(populatedHtml, /Same day kiloan/);
