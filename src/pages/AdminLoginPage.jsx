@@ -68,7 +68,6 @@ export function AdminLoginView({
               onClick={onTogglePassword}
               disabled={loading}
               aria-label={showPassword ? 'Sembunyikan password' : 'Tampilkan password'}
-              aria-pressed={showPassword}
               className="absolute inset-y-0 right-0 flex min-w-14 items-center justify-center px-3 text-sm font-medium text-sky-700 hover:text-sky-800 disabled:opacity-60"
             >
               {showPassword ? 'Tutup' : 'Lihat'}
