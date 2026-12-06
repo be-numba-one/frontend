@@ -280,3 +280,28 @@ test('createHttpApi mengirim kredensial login, header Bearer, dan menangani resp
     unregister();
   }
 });
+
+test('warmUp memanggil /health tanpa melempar galat, bahkan saat server tidak terjangkau', async () => {
+  const calls = [];
+  const okAdapter = async (config) => {
+    calls.push(config.url);
+    return { status: 200, statusText: 'OK', headers: {}, config, data: { success: true } };
+  };
+  assert.equal(await createHttpApi('http://localhost:3000', { adapter: okAdapter }).warmUp(), undefined);
+  assert.deepEqual(calls, ['/health']);
+
+  const failAdapter = async () => {
+    throw new Error('jaringan putus');
+  };
+  assert.equal(await createHttpApi('http://localhost:3000', { adapter: failAdapter }).warmUp(), undefined);
+});
+
+test('batas waktu permintaan cukup panjang untuk server gratis yang baru bangun', async () => {
+  let timeout;
+  const adapter = async (config) => {
+    timeout = config.timeout;
+    return { status: 200, statusText: 'OK', headers: {}, config, data: { success: true, data: [] } };
+  };
+  await createHttpApi('http://localhost:3000', { adapter }).createOrder({});
+  assert.equal(timeout, 60000);
+});

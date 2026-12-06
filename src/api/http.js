@@ -9,7 +9,8 @@ import {
 export function createHttpApi(baseURL, options = {}) {
   const {
     adapter,
-    client = axios.create({ baseURL, timeout: 15000, adapter }),
+    // 60 detik: web service gratis di Render butuh sekitar satu menit untuk bangun dari tidur.
+    client = axios.create({ baseURL, timeout: 60000, adapter }),
     getToken = getAdminToken,
     clearToken = clearAdminToken,
     onUnauthorized = handleUnauthorizedRedirect,
@@ -47,6 +48,8 @@ export function createHttpApi(baseURL, options = {}) {
   }
 
   return {
+    // Membangunkan server yang tidur selagi pelanggan mengisi form. Gagal tidak masalah.
+    warmUp: () => client.get('/health').then(() => undefined, () => undefined),
     login: async ({ username, password }) => {
       const data = await request({
         method: 'post',
