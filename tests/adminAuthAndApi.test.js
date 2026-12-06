@@ -194,7 +194,7 @@ test('createHttpApi mengirim kredensial login, header Bearer, dan menangani resp
               customerName: 'Andi',
               phone: '081234567890',
               address: 'Jl. Melati 10',
-              service: 'Same day kiloan',
+              service: 'Cuci setrika kiloan same day',
               sameDay: true,
               status: 'dijemput',
               createdAt: '2026-12-04T03:00:00.000Z',

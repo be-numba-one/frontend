@@ -182,7 +182,7 @@ test('AdminDashboardView menampilkan state kosong, detail pesanan lengkap, penan
           customerName: 'Rina Putri',
           phone: '081298765432',
           address: 'Jl. Sudirman No. 45, Bandung',
-          service: 'Same day kiloan',
+          service: 'Cuci setrika kiloan same day',
           sameDay: true,
           notes: 'Pagar warna hijau',
           status: 'diproses',
@@ -202,7 +202,7 @@ test('AdminDashboardView menampilkan state kosong, detail pesanan lengkap, penan
   assert.match(populatedHtml, /Catatan:<\/span> Pagar warna hijau/);
   assert.match(populatedHtml, /081298765432/);
   assert.match(populatedHtml, /Jl\. Sudirman No\. 45, Bandung/);
-  assert.match(populatedHtml, /Same day kiloan/);
+  assert.match(populatedHtml, /Cuci setrika kiloan same day/);
   assert.match(populatedHtml, /Same Day/);
   assert.match(populatedHtml, /Status: diproses/);
   assert.match(populatedHtml, /09[.:]15 WIB/);

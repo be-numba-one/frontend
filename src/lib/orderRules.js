@@ -1,33 +1,48 @@
 // Nilai di file ini masih sementara, menunggu kesepakatan tim (lihat kontrak API).
+import { SERVICE_GROUPS } from './catalog.js';
 
 export const STATUSES = ['dijemput', 'diproses', 'selesai'];
 
 const OPEN_MINUTE = 8 * 60;
 const CUTOFF_MINUTE = 13 * 60; // Asumsi: pukul 13.00 tepat masih diterima.
 
-// Dihitung dalam WIB, apa pun zona waktu perangkatnya.
+// Dihitung dalam WIB, apa pun zona waktu perangkatnya. Hari Minggu libur.
+// Tanggal merah belum diatur (aturannya belum disepakati dengan PIC).
 export function isSameDayOpen(date = new Date()) {
   const parts = new Intl.DateTimeFormat('en-GB', {
     timeZone: 'Asia/Jakarta',
+    weekday: 'short',
     hour: '2-digit',
     minute: '2-digit',
     hourCycle: 'h23',
   }).formatToParts(date);
-  const get = (type) => Number(parts.find((part) => part.type === type).value);
-  const minute = get('hour') * 60 + get('minute');
+  const text = (type) => parts.find((part) => part.type === type).value;
+  if (text('weekday') === 'Sun') return false;
+
+  const minute = Number(text('hour')) * 60 + Number(text('minute'));
 
   return minute >= OPEN_MINUTE && minute <= CUTOFF_MINUTE;
 }
 
-export const SAME_DAY_CLOSED_MESSAGE = 'Same day hanya diterima pukul 08.00 sampai 13.00 WIB.';
+export const SAME_DAY_CLOSED_MESSAGE = 'Same day hanya diterima Senin sampai Sabtu, pukul 08.00 sampai 13.00 WIB.';
 
-// Sama dengan aturan backend: layanan bernama "same day" selalu dihitung same day.
+const SAME_DAY_SERVICES = new Set(
+  SERVICE_GROUPS.flatMap((group) => group.items)
+    .filter((item) => item.sameDay)
+    .map((item) => item.name),
+);
+
+// Sama dengan aturan backend: penanda same day berasal dari katalog layanan.
 export function isSameDayService(service = '') {
-  return /same\s*day/i.test(service);
+  return SAME_DAY_SERVICES.has(service);
 }
 
 export function toOrderPayload(form) {
-  return { ...form, sameDay: Boolean(form.sameDay) || isSameDayService(form.service) };
+  return {
+    ...form,
+    notes: (form.notes ?? '').trim(),
+    sameDay: Boolean(form.sameDay) || isSameDayService(form.service),
+  };
 }
 
 // Error dari server ditaruh di kolom yang sesuai.

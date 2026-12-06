@@ -1,5 +1,7 @@
 import assert from 'node:assert/strict';
+import { existsSync } from 'node:fs';
 import { test } from 'node:test';
+import { pathToFileURL } from 'node:url';
 
 import { formatPrice, SERVICE_GROUPS, SERVICES } from '../src/lib/catalog.js';
 import { isSameDayService } from '../src/lib/orderRules.js';
@@ -24,3 +26,27 @@ test('harga yang belum dikonfirmasi tidak ditampilkan sebagai angka', () => {
   assert.equal(formatPrice(null, 'kg'), 'Tanya admin');
   assert.equal(formatPrice(12000, 'kg'), 'Rp12.000/kg');
 });
+
+// Penjaga agar daftar layanan frontend sama dengan backend (src/orders/services.js).
+// Backend dicari di folder sebelah (../backend) atau lewat BACKEND_SERVICES_PATH.
+// Dilewati jika repo backend tidak ditemukan.
+const backendPath = new URL(
+  process.env.BACKEND_SERVICES_PATH
+    ? pathToFileURL(process.env.BACKEND_SERVICES_PATH)
+    : '../../backend/src/orders/services.js',
+  import.meta.url,
+);
+
+test(
+  'daftar layanan sama dengan backend',
+  { skip: existsSync(backendPath) ? false : 'repo backend tidak ditemukan' },
+  async () => {
+    const { SERVICES: backendServices } = await import(backendPath.href);
+    const sortByName = (list) => [...list].sort((a, b) => a.name.localeCompare(b.name));
+    assert.deepEqual(
+      sortByName(backendServices.map((item) => ({ name: item.name, sameDay: item.sameDay === true }))),
+      sortByName(items.map((item) => ({ name: item.name, sameDay: item.sameDay === true }))),
+      'Daftar layanan frontend (src/lib/catalog.js) berbeda dari backend (src/orders/services.js).',
+    );
+  },
+);

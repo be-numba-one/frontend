@@ -30,7 +30,7 @@ export default function App({ apiClient = api }) {
       <header className="border-b border-slate-200 bg-white">
         <div className="mx-auto flex max-w-3xl items-center justify-between px-4 py-3">
           <Link to="/" className="font-semibold">Cinta Laundry</Link>
-          <nav className="flex gap-1">
+          <nav className="flex gap-2">
             <NavLink to="/" end className={navClass}>Pesan</NavLink>
             <NavLink to="/layanan" className={navClass}>Harga</NavLink>
             <NavLink to="/admin" className={navClass}>Admin</NavLink>
