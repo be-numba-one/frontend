@@ -48,8 +48,27 @@ tests/            tes aturan pesanan, daftar layanan, dan login
 - Harga cuci lipat dan setrika saja belum dikonfirmasi PIC.
 - Nama status pesanan masih asumsi. Hari Minggu dan tanggal merah belum ditolak
   oleh form maupun backend.
-- Saat deploy, hosting perlu diarahkan agar semua alamat memuat `index.html`
-  (supaya `/admin` tidak 404 ketika dimuat ulang).
+
+## Deploy ke Netlify
+
+Konfigurasi ada di `netlify.toml` (perintah build, folder hasil, dan pengalihan semua
+alamat ke `index.html` agar `/admin` tidak 404 saat dimuat ulang). Backend harus sudah
+punya alamat lebih dulu; urutan lengkapnya ada di `docs/deploy.md` repo backend.
+
+1. Di Netlify: **Add new project**, **Import an existing project**, pilih GitHub, lalu repo
+   `be-numba-one/frontend`. Perintah build dan folder sudah terbaca dari `netlify.toml`.
+2. Sebelum deploy pertama, buka **Project configuration**, **Environment variables**, tambah
+   `VITE_API_URL` berisi alamat backend, misalnya `https://cinta-laundry-backend.onrender.com`
+   (tanpa garis miring di akhir). Variabel ini dibaca saat build, jadi mengubahnya
+   memerlukan deploy ulang. Isinya terlihat di browser, jangan taruh rahasia di sini.
+3. Setelah situs punya alamat, pasang alamat itu sebagai `FRONTEND_ORIGIN` di Render
+   (kalau tidak sama persis, browser memblokir semua permintaan ke backend).
+4. Paket gratis Netlify memakai kredit bulanan dan setiap deploy produksi memakai
+   sebagian. Deploy secukupnya, misalnya hanya dari `main` setelah PR di-merge.
+
+Server backend gratis tidur saat sepi. Aplikasi memanggil `/health` begitu dibuka,
+jadi server biasanya sudah bangun saat pelanggan selesai mengisi form. Permintaan
+pertama setelah lama sepi tetap bisa memakan waktu sampai satu menit.
 
 ## Alur kerja Git
 
