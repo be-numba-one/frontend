@@ -1,0 +1,8 @@
+{
+  "name": "cinta-laundry-e2e",
+  "private": true,
+  "type": "module",
+  "description": "Uji end-to-end di peramban. Terpisah dari aplikasi agar CI dan image Docker tidak ikut memasang browser.",
+  "scripts": { "test": "node run.mjs" },
+  "dependencies": { "playwright-core": "^1.63.0" }
+}
