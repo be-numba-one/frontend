@@ -1,6 +1,8 @@
 # Frontend Cinta Laundry
 
-Aplikasi pemesanan laundry (React, Vite, Tailwind CSS).
+Aplikasi web pemesanan laundry untuk UMKM Cinta Laundry (Capstone Asah 2026, tim A26-CS199). React 19, Vite, Tailwind CSS 4.
+
+Fitur utama: form pesanan dengan validasi per kolom dan aturan *same day* otomatis, halaman layanan dan harga, chat tanya jawab, serta login dan dashboard admin untuk melihat, menyaring, dan mengubah status pesanan. Tampilan responsif dan diperiksa di ukuran ponsel. Tanpa backend, aplikasi berjalan dengan data tiruan; dengan backend, lihat bagian "Data tiruan dan backend asli". Model machine learning tidak ada di repo ini.
 
 ## Kebutuhan
 
@@ -22,6 +24,8 @@ npm test
 npm run build
 ```
 
+Tabel kasus uji ada di [docs/kasus-uji.md](docs/kasus-uji.md). Uji end-to-end di Chrome (form, database, dashboard, ubah status, chat) ada di folder [`e2e`](e2e/README.md); uji itu membuat pesanan nyata, jadi hanya untuk database uji.
+
 ## Data tiruan dan backend asli
 
 Tanpa `VITE_API_URL`, aplikasi memakai data tiruan yang tersimpan di browser.
@@ -29,7 +33,7 @@ Mode tiruan menerima username dan password apa saja yang tidak kosong.
 
 Untuk memakai backend asli, isi `VITE_API_URL` di `.env` dengan alamat backend
 (lokal: `http://localhost:3000`), lalu buat akun admin lewat petunjuk di README
-repo backend. Endpoint chat di backend saat ini masih tiruan.
+repo backend. Chat dijawab layanan AI lewat backend, dengan cadangan jawaban tiruan bila layanan AI gagal.
 
 ## Struktur
 
@@ -38,7 +42,9 @@ src/pages/        halaman pesan, layanan dan harga, login admin, dan admin
 src/components/   form pesanan, chat, notifikasi
 src/api/          mock.js (tiruan), http.js (asli), index.js (pemilih)
 src/lib/          aturan pesanan, daftar layanan (catalog.js), dan sesi login
-tests/            tes aturan pesanan, daftar layanan, dan login
+tests/            tes aturan pesanan, daftar layanan, login, dan filter
+e2e/              uji end-to-end di peramban (paket terpisah)
+docs/             tabel kasus uji
 ```
 
 ## Belum selesai
@@ -114,6 +120,15 @@ docker run -d --name cinta-laundry-frontend -p 127.0.0.1:3124:8080 cinta-laundry
 ```
 
 Di server-337 deploy dijalankan rootless lewat Podman + Quadlet (`deploy/cinta-laundry-frontend.container`, publish `127.0.0.1:3124` dan IP Tailscale) di belakang Caddy dan Cloudflare Tunnel dengan hostname `cinta.labpsiug.my.id`. GitHub Actions (`.github/workflows/ci.yml`) menjalankan tes, build, dan build image pada setiap push/PR, serta menerbitkan image ke GHCR saat `main` diperbarui.
+
+## Penggunaan AI
+
+Sesuai Aturan Penggunaan AI Asah, bagian yang dikerjakan dengan bantuan AI dijelaskan di sini.
+
+- **Alat:** Claude (Anthropic) lewat Claude Code, dipakai oleh Daffa (Full-Stack).
+- **Cakupan:** kerangka React; halaman layanan dan harga; form pesanan (*same day* otomatis, error per kolom, kolom catatan); filter status dashboard; konfigurasi deploy Netlify dan pemanasan server; header keamanan dan CSP; tes otomatis dan uji end-to-end; dokumentasi.
+- **Cara kerja:** AI menyusun kode, tes, dan dokumentasi dari arahan anggota tim. Hasilnya dijalankan (tes otomatis dan uji di peramban), lalu di-merge hanya setelah disetujui anggota tim. Commit yang dibantu ditandai penulis "Claude" dan/atau trailer `Co-Authored-By: Claude` (11 dari 16 commit non-merge per 7 Desember 2026).
+- **Bukan dari sesi Claude Code ini:** commit penulis lain di riwayat Git, yaitu `farenarchitect` (halaman login admin, integrasi manajemen pesanan, dan perapian tampilan ponsel) dan `ftdaily` (image Docker, CI/CD, dan panduan deploy). Penggunaan AI pada commit tersebut dijelaskan oleh penulisnya masing-masing.
 
 ## Alur kerja Git
 
