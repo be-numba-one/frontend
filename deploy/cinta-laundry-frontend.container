@@ -1,0 +1,17 @@
+[Unit]
+Description=Cinta Laundry frontend (nginx static)
+Wants=network-online.target
+After=network-online.target
+
+[Container]
+Image=localhost/cinta-laundry-frontend:latest
+ContainerName=cinta-laundry-frontend
+PublishPort=127.0.0.1:3124:8080
+PublishPort=100.106.12.0:3124:8080
+
+[Service]
+Restart=always
+RestartSec=10
+
+[Install]
+WantedBy=default.target
