@@ -10,6 +10,7 @@ import {
   logoutAdmin,
   subscribeAdminAuth,
 } from '../lib/auth.js';
+import { ALL, ORDER_LIST_LIMIT, countByStatus, filterOrders } from '../lib/orderFilter.js';
 import { STATUSES } from '../lib/orderRules.js';
 
 const STATUS_BADGE = {
@@ -23,10 +24,15 @@ export function AdminDashboardView({
   loading,
   savingId,
   notice,
+  filter = ALL,
+  onFilterChange = () => {},
   onRefresh,
   onLogout,
   onChangeStatus,
 }) {
+  const counts = countByStatus(orders);
+  const visible = filterOrders(orders, filter);
+
   return (
     <div className="space-y-4">
       <div className="flex flex-wrap items-center justify-between gap-3">
@@ -60,8 +66,36 @@ export function AdminDashboardView({
       )}
 
       {!loading && orders.length > 0 && (
+        <div role="group" aria-label="Saring pesanan menurut status" className="flex flex-wrap gap-2">
+          {[ALL, ...STATUSES].map((value) => (
+            <button
+              key={value}
+              type="button"
+              aria-pressed={filter === value}
+              onClick={() => onFilterChange(value)}
+              className={`rounded-full border px-3 py-2 text-sm font-medium ${
+                filter === value
+                  ? 'border-sky-700 bg-sky-700 text-white'
+                  : 'border-slate-300 bg-white text-slate-700 hover:bg-slate-50'
+              }`}
+            >
+              {value === ALL ? 'Semua' : value} ({counts[value]})
+            </button>
+          ))}
+        </div>
+      )}
+
+      {!loading && orders.length >= ORDER_LIST_LIMIT && (
+        <p className="text-xs text-slate-500">Menampilkan {ORDER_LIST_LIMIT} pesanan terbaru.</p>
+      )}
+
+      {!loading && orders.length > 0 && visible.length === 0 && (
+        <Notice>Tidak ada pesanan dengan status {filter}.</Notice>
+      )}
+
+      {!loading && visible.length > 0 && (
         <ul className="space-y-3">
-          {orders.map((order) => (
+          {visible.map((order) => (
             <li
               key={order.id}
               className="space-y-3 rounded-lg border border-slate-200 bg-white p-4 text-sm"
@@ -138,6 +172,7 @@ export default function AdminPage({ apiClient = api }) {
   const [loading, setLoading] = useState(true);
   const [savingId, setSavingId] = useState(null);
   const [notice, setNotice] = useState(null);
+  const [filter, setFilter] = useState(ALL);
 
   const refresh = useCallback(async () => {
     setLoading(true);
@@ -187,6 +222,8 @@ export default function AdminPage({ apiClient = api }) {
       loading={loading}
       savingId={savingId}
       notice={notice}
+      filter={filter}
+      onFilterChange={setFilter}
       onRefresh={refresh}
       onLogout={handleLogout}
       onChangeStatus={changeStatus}
