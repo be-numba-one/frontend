@@ -46,29 +46,63 @@ tests/            tes aturan pesanan, daftar layanan, dan login
 - Daftar layanan dan harga disalin manual dari `knowledge_base/kb.json` di repo
   data-science. Jika sumbernya berubah, perbarui `src/lib/catalog.js`.
 - Harga cuci lipat dan setrika saja belum dikonfirmasi PIC.
-- Nama status pesanan masih asumsi. Hari Minggu dan tanggal merah belum ditolak
-  oleh form maupun backend.
+- Nama status pesanan masih asumsi. Same day sudah ditolak pada hari Minggu oleh form
+  dan backend, tetapi tanggal merah belum ditangani (menunggu keputusan PIC).
 
 ## Deploy ke Netlify
 
-Konfigurasi ada di `netlify.toml` (perintah build, folder hasil, dan pengalihan semua
-alamat ke `index.html` agar `/admin` tidak 404 saat dimuat ulang). Backend harus sudah
-punya alamat lebih dulu; urutan lengkapnya ada di `docs/deploy.md` repo backend.
+Situs: <https://cinta-laundry.netlify.app>
 
-1. Di Netlify: **Add new project**, **Import an existing project**, pilih GitHub, lalu repo
-   `be-numba-one/frontend`. Perintah build dan folder sudah terbaca dari `netlify.toml`.
-2. Sebelum deploy pertama, buka **Project configuration**, **Environment variables**, tambah
-   `VITE_API_URL` berisi alamat backend, misalnya `https://cinta-laundry-backend.onrender.com`
-   (tanpa garis miring di akhir). Variabel ini dibaca saat build, jadi mengubahnya
-   memerlukan deploy ulang. Isinya terlihat di browser, jangan taruh rahasia di sini.
-3. Setelah situs punya alamat, pasang alamat itu sebagai `FRONTEND_ORIGIN` di Render
-   (kalau tidak sama persis, browser memblokir semua permintaan ke backend).
-4. Paket gratis Netlify memakai kredit bulanan dan setiap deploy produksi memakai
-   sebagian. Deploy secukupnya, misalnya hanya dari `main` setelah PR di-merge.
+Repo ini *private* dan milik organisasi, dan paket gratis Netlify menolak mem-*build*
+repo seperti itu langsung dari GitHub (galat "Organization-owned private repository
+detected"). Karena itu *deploy* dilakukan **manual lewat Netlify CLI dari laptop**, dan
+tautan repo di Netlify sengaja diputus. Bila repo kelak dibuat publik, tautan bisa
+disambungkan lagi (Project configuration, Build & deploy, Repository) dan *deploy*
+menjadi otomatis tiap *push* ke `main`.
 
-Server backend gratis tidur saat sepi. Aplikasi memanggil `/health` begitu dibuka,
-jadi server biasanya sudah bangun saat pelanggan selesai mengisi form. Permintaan
-pertama setelah lama sepi tetap bisa memakan waktu sampai satu menit.
+`netlify.toml` memuat perintah build, folder hasil, dan pengalihan semua alamat ke
+`index.html` agar `/admin` tidak 404 saat dimuat ulang.
+
+### Sekali per laptop
+
+```
+npx netlify login
+npx netlify link --name cinta-laundry
+```
+
+### Setiap rilis
+
+1. `git checkout main` lalu `git pull`.
+2. Siapkan `.env.production` di akar folder (berkas ini tidak masuk Git):
+   - `VITE_API_URL=` (kosong) memakai data tiruan.
+   - `VITE_API_URL=https://alamat-backend` memakai backend asli, tanpa garis miring di
+     akhir.
+
+   Saat `npm run build`, isi `.env.production` **mengalahkan** `.env`. Dengan begitu
+   `VITE_API_URL=http://localhost:3000` di `.env` untuk pengembangan lokal tidak ikut
+   tertanam di situs publik. Nilai dibaca saat *build*, jadi mengubahnya berarti
+   *build* dan *deploy* ulang. Nilainya terlihat di browser, jangan taruh rahasia.
+3. `npm run build`
+4. Pastikan tidak ada alamat lokal di hasil build. Perintah ini harus tidak mencetak apa
+   pun:
+   - cmd: `findstr /s /m "localhost:3000" dist\*`
+   - bash: `grep -rl "localhost:3000" dist`
+5. `npx netlify deploy --prod --dir=dist`
+6. Uji dari ponsel: beranda, form pesanan, dan buka langsung `/admin/login` (bukan lewat
+   beranda) untuk memastikan pengalihan SPA bekerja.
+
+### Terkait backend
+
+- Backend wajib beralamat **HTTPS**. Halaman HTTPS yang memanggil API `http://` diblokir
+  browser (*mixed content*).
+- Alamat frontend di atas dipasang persis sebagai `FRONTEND_ORIGIN` di backend (tanpa
+  garis miring di akhir). Jika tidak sama persis, browser memblokir semua permintaan.
+- Paket gratis Netlify memakai kredit bulanan dan setiap *deploy* produksi memakai
+  sebagian. *Deploy* secukupnya, misalnya hanya dari `main` setelah PR di-*merge*.
+- Bila backend berada di layanan gratis yang tidur saat sepi, aplikasi memanggil
+  `/health` begitu dibuka, jadi server biasanya sudah bangun saat pelanggan selesai
+  mengisi form. Permintaan pertama setelah lama sepi tetap bisa memakan waktu sampai satu
+  menit.
 
 ## Alur kerja Git
 
