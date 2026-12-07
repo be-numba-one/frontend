@@ -76,25 +76,35 @@ export async function updateOrderStatus(id, status) {
   return orders.find((order) => order.id === id);
 }
 
-// Pencocokan kata kunci sederhana. Bukan model AI.
+// Tiruan chat, BUKAN model AI. Aturannya sama dengan mockChat di backend supaya mode tiruan
+// dan produksi berperilaku serupa. Teksnya tampil ke pengunjung, jadi harus pantas dibaca.
+// Tiruan tidak tahu harga, jam buka, atau lokasi; pertanyaan itu diarahkan ke admin, bukan dikarang.
 const RULES = [
-  [/komplain|rusak|hilang|luntur/i, 'komplain', 'escalate_admin'],
-  [/status|nota|sudah selesai/i, 'status_pesanan', 'escalate_admin'],
-  [/harga|berapa|biaya/i, 'harga', 'answer'],
-  [/pesan|jemput|order/i, 'pemesanan', 'open_order_form'],
-  [/jam|buka|tutup/i, 'jam_operasional', 'answer'],
-  [/lokasi|alamat|di mana|dimana/i, 'lokasi', 'answer'],
-  [/halo|hai|pagi|siang|sore|malam/i, 'sapaan_umum', 'answer'],
+  [/komplain|rusak|hilang|luntur|kecewa/i, 'komplain'],
+  [/status|nota|sudah selesai|udah selesai/i, 'status_pesanan'],
+  [/harga|berapa|biaya|tarif/i, 'harga'],
+  [/pesan|jemput|order/i, 'pemesanan'],
+  [/\bjam\b|\bbuka\b|\btutup\b/i, 'jam_operasional'],
+  [/lokasi|alamat|di ?mana/i, 'lokasi'],
+  [/\b(halo|hai|pagi|siang|sore|malam)\b/i, 'sapaan_umum'],
 ];
 
+// Hanya sapaan dan pemesanan yang bisa ditangani tiruan; sisanya diarahkan ke admin.
+const ACTIONS = {
+  sapaan_umum: 'answer',
+  pemesanan: 'open_order_form',
+};
+
 const ANSWERS = {
-  answer: '(jawaban dummy)',
+  answer: 'Halo! Ada yang bisa kami bantu soal laundry Anda?',
   open_order_form: 'Silakan isi form pesanan di atas.',
-  escalate_admin: 'Pertanyaan ini akan diteruskan ke admin. (dummy)',
+  escalate_admin:
+    'Maaf, asisten otomatis kami sedang tidak bisa menjawab ini. Silakan hubungi admin Cinta Laundry.',
 };
 
 export async function sendChat(message) {
   await wait();
-  const [, intent, action] = RULES.find(([pattern]) => pattern.test(message)) ?? [null, 'layanan', 'escalate_admin'];
+  const intent = RULES.find(([pattern]) => pattern.test(message))?.[1] ?? 'layanan';
+  const action = ACTIONS[intent] ?? 'escalate_admin';
   return { intent, confidence: 0.5, action, answer: ANSWERS[action] };
 }

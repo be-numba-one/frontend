@@ -1,6 +1,6 @@
 # Tabel kasus uji: frontend Cinta Laundry
 
-Dibuat dari judul tes otomatis per 7 Desember 2026 (31 kasus). Judul tes menyatakan perilaku yang diharapkan. Kolom hasil diambil saat tabel dibuat; status terbaru: jalankan `npm test`. Dokumen ini disalin ke Project Brief bila perlu.
+Dibuat dari judul tes otomatis per 7 Desember 2026 (39 kasus). Judul tes menyatakan perilaku yang diharapkan. Kolom hasil diambil saat tabel dibuat; status terbaru: jalankan `npm test`. Dokumen ini disalin ke Project Brief bila perlu.
 
 | No | Area | Kasus uji (perilaku yang diharapkan) | Berkas | Hasil 7 Des |
 | --- | --- | --- | --- | --- |
@@ -35,6 +35,14 @@ Dibuat dari judul tes otomatis per 7 Desember 2026 (31 kasus). Judul tes menyata
 | 29 | Aturan pesanan (form) | layanan same day otomatis menandai pesanan sebagai same day | `tests/orderRules.test.js` | Lulus |
 | 30 | Aturan pesanan (form) | di luar jam, error menempel pada kolom penyebabnya | `tests/orderRules.test.js` | Lulus |
 | 31 | Aturan pesanan (form) | error dari server dipetakan ke kolom | `tests/orderRules.test.js` | Lulus |
+| 32 | Chat tiruan | chat tiruan: "halo kak" menghasilkan sapaan_umum / answer | `tests/mockChat.test.js` | Lulus |
+| 33 | Chat tiruan | chat tiruan: "mau pesan jemput cucian" menghasilkan pemesanan / open_order_form | `tests/mockChat.test.js` | Lulus |
+| 34 | Chat tiruan | chat tiruan: "harga cuci kiloan berapa?" menghasilkan harga / escalate_admin | `tests/mockChat.test.js` | Lulus |
+| 35 | Chat tiruan | chat tiruan: "jam buka kapan?" menghasilkan jam_operasional / escalate_admin | `tests/mockChat.test.js` | Lulus |
+| 36 | Chat tiruan | chat tiruan: "alamat laundry di mana" menghasilkan lokasi / escalate_admin | `tests/mockChat.test.js` | Lulus |
+| 37 | Chat tiruan | chat tiruan: "baju saya luntur" menghasilkan komplain / escalate_admin | `tests/mockChat.test.js` | Lulus |
+| 38 | Chat tiruan | chat tiruan: "apa kabar cuaca hari ini" menghasilkan layanan / escalate_admin | `tests/mockChat.test.js` | Lulus |
+| 39 | Chat tiruan | chat tiruan tidak menampilkan teks dummy kepada pengunjung | `tests/mockChat.test.js` | Lulus |
 
 ## Uji end-to-end di peramban (`e2e/`)
 
