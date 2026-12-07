@@ -104,6 +104,17 @@ npx netlify link --name cinta-laundry
   mengisi form. Permintaan pertama setelah lama sepi tetap bisa memakan waktu sampai satu
   menit.
 
+## Deploy dengan Docker
+
+`Dockerfile` memakai build multi-stage: Node 22 membangun `dist`, lalu nginx unprivileged menyajikannya di port 8080 dengan SPA fallback (`nginx.conf`). `VITE_API_URL` diteruskan saat build:
+
+```bash
+docker build --build-arg VITE_API_URL=https://backend-cinta.labpsiug.my.id -t cinta-laundry-frontend .
+docker run -d --name cinta-laundry-frontend -p 127.0.0.1:3124:8080 cinta-laundry-frontend
+```
+
+Di server-337 deploy dijalankan rootless lewat Podman + Quadlet (`deploy/cinta-laundry-frontend.container`, publish `127.0.0.1:3124` dan IP Tailscale) di belakang Caddy dan Cloudflare Tunnel dengan hostname `cinta.labpsiug.my.id`. GitHub Actions (`.github/workflows/ci.yml`) menjalankan tes, build, dan build image pada setiap push/PR, serta menerbitkan image ke GHCR saat `main` diperbarui.
+
 ## Alur kerja Git
 
 Jangan push langsung ke `main`. Buat branch, buka pull request, minta satu orang
