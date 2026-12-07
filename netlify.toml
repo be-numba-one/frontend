@@ -11,3 +11,20 @@
   from = "/*"
   to = "/index.html"
   status = 200
+
+# Header keamanan. connect-src memperbolehkan https: karena alamat API (VITE_API_URL) bergantung pada deploy;
+# bila alamat API sudah tetap, persempit menjadi alamat itu saja.
+[[headers]]
+  for = "/*"
+  [headers.values]
+    Content-Security-Policy = "default-src 'self'; script-src 'self'; style-src 'self'; img-src 'self' data:; font-src 'self'; connect-src 'self' https:; object-src 'none'; base-uri 'self'; form-action 'self'; frame-ancestors 'none'"
+    X-Content-Type-Options = "nosniff"
+    X-Frame-Options = "DENY"
+    Referrer-Policy = "strict-origin-when-cross-origin"
+    Permissions-Policy = "camera=(), microphone=(), geolocation=()"
+
+# Berkas hasil build bernama hash, aman disimpan lama.
+[[headers]]
+  for = "/assets/*"
+  [headers.values]
+    Cache-Control = "public, max-age=31536000, immutable"
