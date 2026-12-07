@@ -211,3 +211,23 @@ test('AdminDashboardView menampilkan state kosong, detail pesanan lengkap, penan
   assert.match(populatedHtml, /<option value="diproses" selected=""/);
   assert.match(populatedHtml, /<option value="selesai"/);
 });
+
+test('dashboard: filter status menyaring daftar dan menampilkan jumlah per status', () => {
+  const orders = [
+    { id: '1', customerName: 'Budi', phone: '0811', service: 'Cuci lipat', address: 'A', status: 'dijemput', sameDay: false, notes: '', createdAt: '2026-12-07T01:00:00Z' },
+    { id: '2', customerName: 'Sari', phone: '0812', service: 'Cuci lipat', address: 'B', status: 'selesai', sameDay: false, notes: '', createdAt: '2026-12-07T02:00:00Z' },
+  ];
+  const html = renderToStaticMarkup(
+    createElement(AdminDashboardView, { orders, loading: false, savingId: null, notice: null, filter: 'selesai' }),
+  );
+  assert.match(html, /Semua \(2\)/);
+  assert.match(html, /dijemput \(1\)/);
+  assert.match(html, /aria-pressed="true"[^>]*>selesai \(1\)/);
+  assert.match(html, /Sari/);
+  assert.doesNotMatch(html, /Budi/);
+
+  const none = renderToStaticMarkup(
+    createElement(AdminDashboardView, { orders, loading: false, savingId: null, notice: null, filter: 'diproses' }),
+  );
+  assert.match(none, /Tidak ada pesanan dengan status diproses/);
+});
