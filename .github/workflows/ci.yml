@@ -31,7 +31,7 @@ jobs:
 
       - name: Build image Docker
         env:
-          VITE_API_URL: ${{ vars.VITE_API_URL || 'https://backend-cinta.labpsiug.my.id' }}
+          VITE_API_URL: ${{ vars.VITE_API_URL || 'https://backend-cinta.zuxler.my.id' }}
         run: |
           docker build \
             --build-arg VITE_API_URL="$VITE_API_URL" \
@@ -40,8 +40,7 @@ jobs:
             .
 
       # Hanya pada push ke main: terbitkan image ke GHCR sebagai artefak CD.
-      # Deploy ke server-337 dilakukan dari server (runner GitHub tidak bisa
-      # menjangkau tailnet); untuk VPS publik, deploy cukup pull image ini.
+      # Deploy dilakukan dari server: cukup pull image ini.
       - name: Login GHCR
         if: github.event_name == 'push' && github.ref == 'refs/heads/main'
         run: echo "${{ secrets.GITHUB_TOKEN }}" | docker login ghcr.io -u "${{ github.actor }}" --password-stdin

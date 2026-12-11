@@ -9,7 +9,7 @@ import {
 export function createHttpApi(baseURL, options = {}) {
   const {
     adapter,
-    // 60 detik: web service gratis di Render butuh sekitar satu menit untuk bangun dari tidur.
+    // 60 detik: batas longgar. Chat yang AI-nya tidak terjangkau menunggu batas AI backend (15 detik) sebelum jatuh ke jawaban tiruan.
     client = axios.create({ baseURL, timeout: 60000, adapter }),
     getToken = getAdminToken,
     clearToken = clearAdminToken,

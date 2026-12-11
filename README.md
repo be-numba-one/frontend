@@ -55,9 +55,41 @@ docs/             tabel kasus uji
 - Nama status pesanan masih asumsi. Same day sudah ditolak pada hari Minggu oleh form
   dan backend, tetapi tanggal merah belum ditangani (menunggu keputusan PIC).
 
-## Deploy ke Netlify
+## Deploy (produksi: VPS)
 
-Situs: <https://cinta-laundry.netlify.app>
+Per 11 Desember 2026 produksi berjalan di VPS tim:
+
+- Frontend: <https://cinta.zuxler.my.id>
+- Backend: <https://backend-cinta.zuxler.my.id>. Alamat ini harus menjadi `VITE_API_URL`
+  saat *build* (nilainya tertanam di berkas hasil build).
+
+Backend hanya mengizinkan asal yang terdaftar di `FRONTEND_ORIGIN`, jadi alamat frontend
+harus sama persis dengan nilai itu (lihat `docs/deploy.md` di repo backend).
+
+Caddy berada di depan frontend dan memasang header keamanan. Nilainya sama dengan
+`netlify.toml`, kecuali `connect-src` dipersempit ke alamat backend. Bila web server
+diganti, pasang ulang header ini:
+
+```
+Content-Security-Policy "default-src 'self'; script-src 'self'; style-src 'self'; img-src 'self' data:; font-src 'self'; connect-src 'self' https://backend-cinta.zuxler.my.id; object-src 'none'; base-uri 'self'; form-action 'self'; frame-ancestors 'none'"
+X-Content-Type-Options nosniff
+X-Frame-Options DENY
+Referrer-Policy strict-origin-when-cross-origin
+Permissions-Policy "camera=(), microphone=(), geolocation=()"
+```
+
+Semua rute harus jatuh ke `index.html` (`try_files {path} /index.html`) agar `/admin` tidak
+404 saat dimuat ulang. Cara membangun dan menjalankan ada di bagian
+[Deploy dengan Docker](#deploy-dengan-docker). Setelah rilis, periksa dari luar:
+`curl -I https://cinta.zuxler.my.id/` harus memuat `content-security-policy`, dan buka
+langsung `/admin/login` (bukan lewat beranda).
+
+## Alternatif: Deploy ke Netlify (cadangan, tidak dipakai produksi)
+
+Situs cadangan: <https://cinta-laundry.netlify.app>. Tidak lagi dipakai produksi sejak
+11 Desember 2026 dan akan dimatikan setelah VPS stabil. Panduan di bawah dipertahankan
+bila suatu saat perlu kembali ke Netlify. Backend harus menambahkan alamat Netlify ke
+`FRONTEND_ORIGIN` lebih dulu, bila tidak peramban memblokir semua permintaan.
 
 Repo ini *private* dan milik organisasi, dan paket gratis Netlify menolak mem-*build*
 repo seperti itu langsung dari GitHub (galat "Organization-owned private repository
@@ -105,21 +137,17 @@ npx netlify link --name cinta-laundry
   garis miring di akhir). Jika tidak sama persis, browser memblokir semua permintaan.
 - Paket gratis Netlify memakai kredit bulanan dan setiap *deploy* produksi memakai
   sebagian. *Deploy* secukupnya, misalnya hanya dari `main` setelah PR di-*merge*.
-- Bila backend berada di layanan gratis yang tidur saat sepi, aplikasi memanggil
-  `/health` begitu dibuka, jadi server biasanya sudah bangun saat pelanggan selesai
-  mengisi form. Permintaan pertama setelah lama sepi tetap bisa memakan waktu sampai satu
-  menit.
 
 ## Deploy dengan Docker
 
 `Dockerfile` memakai build multi-stage: Node 22 membangun `dist`, lalu nginx unprivileged menyajikannya di port 8080 dengan SPA fallback (`nginx.conf`). `VITE_API_URL` diteruskan saat build:
 
 ```bash
-docker build --build-arg VITE_API_URL=https://backend-cinta.labpsiug.my.id -t cinta-laundry-frontend .
+docker build --build-arg VITE_API_URL=https://backend-cinta.zuxler.my.id -t cinta-laundry-frontend .
 docker run -d --name cinta-laundry-frontend -p 127.0.0.1:3124:8080 cinta-laundry-frontend
 ```
 
-Di server-337 deploy dijalankan rootless lewat Podman + Quadlet (`deploy/cinta-laundry-frontend.container`, publish `127.0.0.1:3124` dan IP Tailscale) di belakang Caddy dan Cloudflare Tunnel dengan hostname `cinta.labpsiug.my.id`. GitHub Actions (`.github/workflows/ci.yml`) menjalankan tes, build, dan build image pada setiap push/PR, serta menerbitkan image ke GHCR saat `main` diperbarui.
+`deploy/cinta-laundry-frontend.container` adalah unit Quadlet rootless (Podman) contoh dari server lama; `PublishPort` di dalamnya, termasuk alamat Tailscale, milik server itu dan perlu disesuaikan sebelum dipakai di server lain. GitHub Actions (`.github/workflows/ci.yml`) menjalankan tes, build, dan build image pada setiap push/PR, serta menerbitkan image ke GHCR saat `main` diperbarui.
 
 ## Penggunaan AI
 
