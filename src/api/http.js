@@ -36,8 +36,12 @@ export function createHttpApi(baseURL, options = {}) {
         }
       }
 
+      const fallbackMessage =
+        status === 429
+          ? 'Terlalu banyak percobaan masuk. Silakan tunggu 5 menit sebelum mencoba lagi.'
+          : 'Tidak bisa terhubung ke server. Coba lagi.';
       const failure = new Error(
-        error.response?.data?.error?.message ?? 'Tidak bisa terhubung ke server. Coba lagi.',
+        error.response?.data?.error?.message ?? fallbackMessage,
       );
       failure.status = status;
       failure.code = error.response?.data?.error?.code;
