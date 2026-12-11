@@ -4,7 +4,6 @@ import {
   getAdminToken,
   handleUnauthorizedRedirect,
 } from '../lib/auth.js';
-import { BUSINESS } from '../lib/catalog.js';
 import { getSameDayClosedMessage, isSameDayOpen } from '../lib/orderRules.js';
 
 const KEY = 'cinta-laundry-mock-orders';
@@ -36,6 +35,10 @@ function save(orders) {
   } catch {
     // Penyimpanan browser tidak tersedia: cukup simpan di memori.
   }
+}
+
+export async function warmUp() {
+  return undefined;
 }
 
 export async function login({ username, password } = {}) {
@@ -78,95 +81,35 @@ export async function updateOrderStatus(id, status) {
   return orders.find((order) => order.id === id);
 }
 
-// Pencocokan kata kunci sederhana untuk mode tiruan (mengikuti skema { intent, confidence, action, answer }).
-function buildMockChatReply(message) {
-  const text = String(message ?? '');
+// Tiruan chat, BUKAN model AI. Aturannya sama dengan mockChat di backend supaya mode tiruan
+// dan produksi berperilaku serupa. Teksnya tampil ke pengunjung, jadi harus pantas dibaca.
+// Tiruan tidak tahu harga, jam buka, atau lokasi; pertanyaan itu diarahkan ke admin, bukan dikarang.
+const RULES = [
+  [/komplain|rusak|hilang|luntur|kecewa/i, 'komplain'],
+  [/status|nota|sudah selesai|udah selesai/i, 'status_pesanan'],
+  [/harga|berapa|biaya|tarif/i, 'harga'],
+  [/pesan|jemput|order/i, 'pemesanan'],
+  [/\bjam\b|\bbuka\b|\btutup\b/i, 'jam_operasional'],
+  [/lokasi|alamat|di ?mana/i, 'lokasi'],
+  [/\b(halo|hai|pagi|siang|sore|malam)\b/i, 'sapaan_umum'],
+];
 
-  if (/komplain|rusak|hilang|luntur/i.test(text)) {
-    return {
-      intent: 'komplain',
-      action: 'escalate_admin',
-      answer: `Mohon maaf atas ketidaknyamanannya. Komplain dilayani maksimal 24 jam setelah cucian diterima—silakan hubungi Admin via WhatsApp (${BUSINESS.whatsapp.label}) agar segera kami bantu.`,
-    };
-  }
+// Hanya sapaan dan pemesanan yang bisa ditangani tiruan; sisanya diarahkan ke admin.
+const ACTIONS = {
+  sapaan_umum: 'answer',
+  pemesanan: 'open_order_form',
+};
 
-  if (/status|nota|sudah selesai/i.test(text)) {
-    return {
-      intent: 'status_pesanan',
-      action: 'escalate_admin',
-      answer: `Untuk mengecek status cucian Anda, silakan chat Admin via WhatsApp (${BUSINESS.whatsapp.label}) dengan menyebutkan nama atau kode pesanan.`,
-    };
-  }
-
-  if (/same\s*day|hari yang sama|hari ini/i.test(text)) {
-    return {
-      intent: 'pemesanan',
-      action: 'open_order_form',
-      answer:
-        'Same Day selesai di hari yang sama (Rp12.000/kg). Maksimal order pukul 13.00 WIB, Senin–Sabtu (hari Minggu tutup).',
-    };
-  }
-
-  if (/harga|berapa|biaya|tarif|kiloan|satuan/i.test(text)) {
-    if (/satuan|kemeja|jaket|jas|celana|profesi/i.test(text)) {
-      return {
-        intent: 'harga',
-        action: 'open_order_form',
-        answer:
-          'Layanan satuan mulai Rp12.000/pcs (Baju satuan, Kemeja 3 hari, Celana/jeans), Jaket/hoodie mulai Rp13.000/pcs, Jas/almamater Rp13.000/pcs, dan Jas tebal/pengantin Rp20.000/pcs.',
-      };
-    }
-    return {
-      intent: 'harga',
-      action: 'open_order_form',
-      answer:
-        'Cuci setrika kiloan mulai Rp6.000/kg (3 hari), Rp7.000/kg (2 hari), Rp9.000/kg (1 hari), dan Rp12.000/kg (Same Day). Untuk Cuci Lipat & Setrika Saja dikonfirmasi via Admin.',
-    };
-  }
-
-  if (/jemput|antar|ongkir|gratis|pesan|order/i.test(text)) {
-    return {
-      intent: 'pemesanan',
-      action: 'open_order_form',
-      answer: `${BUSINESS.pickup} Klik tombol di bawah untuk langsung mengisi Formulir Pemesanan.`,
-    };
-  }
-
-  if (/jam|buka|tutup|minggu/i.test(text)) {
-    return {
-      intent: 'jam_operasional',
-      action: 'answer',
-      answer: `${BUSINESS.hours} ${BUSINESS.sameDayCutoff}`,
-    };
-  }
-
-  if (/lokasi|alamat|di mana|dimana/i.test(text)) {
-    return {
-      intent: 'lokasi',
-      action: 'answer',
-      answer: `Lokasi Cinta Laundry: ${BUSINESS.address}.`,
-    };
-  }
-
-  if (/halo|hai|pagi|siang|sore|malam/i.test(text)) {
-    return {
-      intent: 'sapaan_umum',
-      action: 'answer',
-      answer:
-        'Halo! Saya Cinta. Mau tanya tarif kiloan, satuan, atau langsung jadwalkan penjemputan laundry hari ini?',
-    };
-  }
-
-  return {
-    intent: 'layanan',
-    action: 'escalate_admin',
-    answer:
-      'Untuk pertanyaan khusus tersebut, silakan konfirmasi langsung ke Admin via WhatsApp atau buka Daftar Harga untuk rincian layanan.',
-  };
-}
+const ANSWERS = {
+  answer: 'Halo! Ada yang bisa kami bantu soal laundry Anda?',
+  open_order_form: 'Silakan isi form pesanan di atas.',
+  escalate_admin:
+    'Maaf, asisten otomatis kami sedang tidak bisa menjawab ini. Silakan hubungi admin Cinta Laundry.',
+};
 
 export async function sendChat(message) {
   await wait();
-  const reply = buildMockChatReply(message);
-  return { ...reply, confidence: 0.5 };
+  const intent = RULES.find(([pattern]) => pattern.test(message))?.[1] ?? 'layanan';
+  const action = ACTIONS[intent] ?? 'escalate_admin';
+  return { intent, confidence: 0.5, action, answer: ANSWERS[action] };
 }

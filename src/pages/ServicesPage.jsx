@@ -337,11 +337,7 @@ export default function ServicesPage({ initialCategory = null }) {
               {/* Featured Card: Cuci Setrika Kiloan (198:32 Mobile & 203:54 Desktop) */}
               <article
                 data-testid="card-cuci-setrika-kiloan"
-                className="flex w-full flex-col gap-[16px] rounded-[24px] border-0 p-[20px] shadow-[0px_20px_44px_0px_rgba(0,0,0,0.3)] backdrop-blur-[26px] lg:gap-[32px] lg:rounded-[28px] lg:p-[32px] lg:shadow-[0px_24px_54px_0px_rgba(0,0,0,0.3)] lg:backdrop-blur-[28px]"
-                style={{
-                  backgroundImage:
-                    'linear-gradient(165deg, rgba(168, 200, 225, 0.09) 8.49%, rgba(255, 255, 255, 0.04) 91.51%)',
-                }}
+                className="featured-kiloan-card flex w-full flex-col gap-[16px] rounded-[24px] border-0 p-[20px] shadow-[0px_20px_44px_0px_rgba(0,0,0,0.3)] backdrop-blur-[26px] lg:gap-[32px] lg:rounded-[28px] lg:p-[32px] lg:shadow-[0px_24px_54px_0px_rgba(0,0,0,0.3)] lg:backdrop-blur-[28px]"
               >
                 <div className="flex w-full flex-col gap-[16px] lg:flex-row lg:items-start lg:justify-between">
                   <div className="flex flex-col gap-[4px]">

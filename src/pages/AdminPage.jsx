@@ -16,6 +16,12 @@ import {
   logoutAdmin,
   subscribeAdminAuth,
 } from '../lib/auth.js';
+import {
+  ALL,
+  countByStatus,
+  filterOrders,
+  ORDER_LIST_LIMIT,
+} from '../lib/orderFilter.js';
 import { STATUSES } from '../lib/orderRules.js';
 import { describeServiceSummary, formatOrderCode } from '../lib/serviceCatalogUi.js';
 
@@ -161,7 +167,7 @@ function OrderCard({
             className="w-full rounded-[16px] border-0 bg-[#ffffff0a] px-[12px] py-[8px] text-[12px] leading-[16px] tracking-[0.1px]"
           >
             <span className="font-medium text-[#f5f7fa]">Catatan: </span>
-            <span className="break-words text-[#9fb0c0]">{order.notes}</span>
+            <span className="whitespace-pre-line break-words text-[#9fb0c0]">{order.notes}</span>
           </div>
         )}
       </div>
@@ -260,6 +266,8 @@ export function AdminDashboardView({
   savingId = null,
   notice = null,
   lastUndo = null,
+  filter,
+  onFilterChange = () => {},
   hideHeaderLogout = false,
   initialTab = 'dijemput',
   onRefresh = () => {},
@@ -267,13 +275,21 @@ export function AdminDashboardView({
   onChangeStatus = () => {},
   onUndo = () => {},
 }) {
-  const [activeTab, setActiveTab] = useState(initialTab);
+  const [activeTab, setActiveTab] = useState(() =>
+    filter && STATUSES.includes(filter) ? filter : initialTab,
+  );
   const [selectedOrderId, setSelectedOrderId] = useState(null);
 
+  const isControlledFilter = filter !== undefined && filter !== ALL && STATUSES.includes(filter);
+  const currentMobileTab = isControlledFilter ? filter : activeTab;
+
+  const counts = countByStatus(orders);
+  const visibleOrders = filter !== undefined ? filterOrders(orders, filter) : orders;
+
   const groupedOrders = {
-    dijemput: orders.filter((order) => order.status === 'dijemput'),
-    diproses: orders.filter((order) => order.status === 'diproses'),
-    selesai: orders.filter((order) => order.status === 'selesai'),
+    dijemput: filterOrders(visibleOrders, 'dijemput'),
+    diproses: filterOrders(visibleOrders, 'diproses'),
+    selesai: filterOrders(visibleOrders, 'selesai'),
   };
 
   const selectedOrder =
@@ -292,10 +308,16 @@ export function AdminDashboardView({
     return () => window.removeEventListener('keydown', handleKeyDown);
   }, [selectedOrder]);
 
+  function handleSelectTab(statusKey) {
+    setActiveTab(statusKey);
+    onFilterChange(statusKey);
+  }
+
   function handleStatusChange(orderId, nextStatus) {
     onChangeStatus(orderId, nextStatus);
     if (STATUSES.includes(nextStatus)) {
       setActiveTab(nextStatus);
+      onFilterChange(nextStatus);
     }
   }
 
@@ -305,6 +327,7 @@ export function AdminDashboardView({
     onUndo();
     if (STATUSES.includes(revertTab)) {
       setActiveTab(revertTab);
+      onFilterChange(revertTab);
     }
   }
 
@@ -323,23 +346,17 @@ export function AdminDashboardView({
           {/* Desktop Summary Strip (42:25) */}
           <div className="hidden items-center gap-[16px] lg:flex">
             <p className="text-[14px] leading-[20px]">
-              <span className="font-semibold text-[#f5f7fa]">
-                {groupedOrders.dijemput.length}
-              </span>{' '}
+              <span className="font-semibold text-[#f5f7fa]">{counts.dijemput}</span>{' '}
               <span className="font-normal text-[#9fb0c0]">Menunggu</span>
             </p>
             <span className="text-[14px] leading-[20px] text-[#5e6d7c]">•</span>
             <p className="text-[14px] leading-[20px]">
-              <span className="font-semibold text-[#f5f7fa]">
-                {groupedOrders.diproses.length}
-              </span>{' '}
+              <span className="font-semibold text-[#f5f7fa]">{counts.diproses}</span>{' '}
               <span className="font-normal text-[#9fb0c0]">Diproses</span>
             </p>
             <span className="text-[14px] leading-[20px] text-[#5e6d7c]">•</span>
             <p className="text-[14px] leading-[20px]">
-              <span className="font-semibold text-[#f5f7fa]">
-                {groupedOrders.selesai.length}
-              </span>{' '}
+              <span className="font-semibold text-[#f5f7fa]">{counts.selesai}</span>{' '}
               <span className="font-normal text-[#9fb0c0]">Selesai</span>
             </p>
           </div>
@@ -355,7 +372,9 @@ export function AdminDashboardView({
             aria-label="Urungkan perubahan terakhir"
             title="Urungkan perubahan terakhir"
             className={`flex size-[44px] min-h-[44px] cursor-pointer items-center justify-center rounded-full border-0 bg-[#ffffff12] backdrop-blur-[20px] transition-opacity lg:w-auto lg:gap-[8px] lg:px-[16px] ${
-              lastUndo && !savingId ? 'opacity-100 hover:bg-[#ffffff1f]' : 'cursor-not-allowed opacity-60'
+              lastUndo && !savingId
+                ? 'opacity-100 hover:bg-[#ffffff1f]'
+                : 'cursor-not-allowed opacity-60'
             }`}
           >
             <img src={undoIcon} alt="" width="16" height="16" className="block size-[16px]" />
@@ -408,16 +427,17 @@ export function AdminDashboardView({
       >
         {STATUSES.map((statusKey) => {
           const meta = STATUS_META[statusKey];
-          const isActive = activeTab === statusKey;
-          const count = groupedOrders[statusKey]?.length ?? 0;
+          const isActive = currentMobileTab === statusKey;
+          const count = counts[statusKey] ?? 0;
           return (
             <button
               key={statusKey}
               type="button"
               role="tab"
               aria-selected={isActive}
+              aria-pressed={isActive}
               data-testid={`admin-tab-${statusKey}`}
-              onClick={() => setActiveTab(statusKey)}
+              onClick={() => handleSelectTab(statusKey)}
               className={`flex min-h-[40px] cursor-pointer items-center justify-center gap-[6px] rounded-full border-0 px-[8px] text-center text-[12px] leading-[16px] font-medium tracking-[0.1px] transition-colors ${
                 isActive
                   ? meta.tabActiveClass
@@ -430,6 +450,12 @@ export function AdminDashboardView({
           );
         })}
       </div>
+
+      {!loading && orders.length >= ORDER_LIST_LIMIT && (
+        <p className="px-[4px] text-[12px] leading-[16px] text-[#9fb0c0]">
+          Menampilkan {ORDER_LIST_LIMIT} pesanan terbaru.
+        </p>
+      )}
 
       {/* Rose-Glass Error Alert or Status Feedback */}
       {notice?.type === 'error' && (
@@ -476,16 +502,29 @@ export function AdminDashboardView({
         </div>
       )}
 
+      {!loading && orders.length > 0 && isControlledFilter && visibleOrders.length === 0 && (
+        <div
+          role="status"
+          data-testid="admin-empty-filter"
+          className="rounded-[24px] border-0 bg-[#ffffff0d] p-[24px] text-center text-[14px] leading-[20px] text-[#9fb0c0] backdrop-blur-[20px]"
+        >
+          Tidak ada pesanan dengan status {filter}.
+        </div>
+      )}
+
       {/* Kanban Board: 1 Active Column on Mobile, 3 Columns on Desktop (42:46) */}
-      {orders.length > 0 && (
+      {orders.length > 0 && visibleOrders.length > 0 && (
         <section
           aria-label="Papan status pesanan"
           className="grid w-full grid-cols-1 gap-[14px] lg:grid-cols-3 lg:items-start lg:gap-[20px]"
         >
           {STATUSES.map((statusKey) => {
+            if (isControlledFilter && statusKey !== filter) {
+              return null;
+            }
             const meta = STATUS_META[statusKey];
             const columnOrders = groupedOrders[statusKey] ?? [];
-            const isMobileVisible = activeTab === statusKey;
+            const isMobileVisible = currentMobileTab === statusKey;
 
             return (
               <div
@@ -501,7 +540,7 @@ export function AdminDashboardView({
                     {meta.label}
                   </h2>
                   <span className="rounded-full border-0 bg-[#ffffff12] px-[10px] py-[2px] text-[12px] leading-[16px] font-medium tracking-[0.1px] text-[#f5f7fa] backdrop-blur-[20px]">
-                    {columnOrders.length}
+                    {counts[statusKey] ?? 0}
                   </span>
                 </header>
 
@@ -617,7 +656,7 @@ export function AdminDashboardView({
               </div>
 
               {selectedOrder.notes && (
-                <p className="break-words text-[12px] leading-[16px] font-medium tracking-[0.1px]">
+                <p className="whitespace-pre-line break-words text-[12px] leading-[16px] font-medium tracking-[0.1px]">
                   <span className="text-[#f5f7fa]">Catatan: </span>
                   <span className="text-[#9fb0c0]">{selectedOrder.notes}</span>
                 </p>

@@ -9,7 +9,8 @@ import {
 export function createHttpApi(baseURL, options = {}) {
   const {
     adapter,
-    client = axios.create({ baseURL, timeout: 15000, adapter }),
+    // 60 detik: batas longgar. Chat yang AI-nya tidak terjangkau menunggu batas AI backend (15 detik) sebelum jatuh ke jawaban tiruan.
+    client = axios.create({ baseURL, timeout: 60000, adapter }),
     getToken = getAdminToken,
     clearToken = clearAdminToken,
     onUnauthorized = handleUnauthorizedRedirect,
@@ -51,6 +52,8 @@ export function createHttpApi(baseURL, options = {}) {
   }
 
   return {
+    // Membangunkan server yang tidur selagi pelanggan mengisi form. Gagal tidak masalah.
+    warmUp: () => client.get('/health').then(() => undefined, () => undefined),
     login: async ({ username, password }) => {
       const data = await request({
         method: 'post',

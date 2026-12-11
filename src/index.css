@@ -149,6 +149,14 @@
   border: 0;
 }
 
+.featured-kiloan-card {
+  background-image: linear-gradient(
+    165deg,
+    rgba(168, 200, 225, 0.09) 8.49%,
+    rgba(255, 255, 255, 0.04) 91.51%
+  );
+}
+
 .dark-scrollbar {
   scrollbar-width: thin;
   scrollbar-color: rgba(197, 215, 232, 0.22) transparent;

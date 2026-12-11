@@ -1,4 +1,5 @@
-// Nilai di file ini mengikuti kontrak API backend Cinta Laundry.
+// Nilai dan validasi di file ini mengikuti kontrak API backend Cinta Laundry.
+import { SERVICE_GROUPS } from './catalog.js';
 
 export const STATUSES = ['dijemput', 'diproses', 'selesai'];
 
@@ -26,7 +27,7 @@ export function isSundayWib(date = new Date()) {
   return getWibParts(date).weekday === 'Sun';
 }
 
-// Dihitung dalam WIB (Senin–Sabtu pukul 08.00–13.00 WIB), apa pun zona waktu perangkatnya.
+// Dihitung dalam WIB (Senin–Sabtu pukul 08.00–13.00 WIB), apa pun zona waktu perangkatnya. Hari Minggu libur.
 export function isSameDayOpen(date = new Date()) {
   const { weekday, hour, minute } = getWibParts(date);
   if (weekday === 'Sun') return false;
@@ -35,7 +36,7 @@ export function isSameDayOpen(date = new Date()) {
 }
 
 export const SAME_DAY_CLOSED_MESSAGE =
-  'Same day hanya diterima pukul 08.00 sampai 13.00 WIB.';
+  'Same day hanya diterima Senin sampai Sabtu, pukul 08.00 sampai 13.00 WIB.';
 export const SAME_DAY_SUNDAY_MESSAGE =
   'Layanan Same Day nonaktif pada hari Minggu (hanya Senin–Sabtu pukul 08.00 sampai 13.00 WIB).';
 
@@ -43,26 +44,27 @@ export function getSameDayClosedMessage(date = new Date()) {
   return isSundayWib(date) ? SAME_DAY_SUNDAY_MESSAGE : SAME_DAY_CLOSED_MESSAGE;
 }
 
-// Sama dengan aturan backend: layanan bernama "same day" selalu dihitung same day.
+const SAME_DAY_SERVICES = new Set(
+  SERVICE_GROUPS.flatMap((group) => group.items)
+    .filter((item) => item.sameDay)
+    .map((item) => item.name),
+);
+
+// Sama dengan aturan backend: penanda same day berasal dari katalog layanan.
 export function isSameDayService(service = '') {
-  return /same\s*day/i.test(service);
+  return SAME_DAY_SERVICES.has(service);
 }
 
 export function toOrderPayload(form) {
-  const payload = {
+  return {
     ...form,
     customerName: typeof form.customerName === 'string' ? form.customerName.trim() : '',
     phone: typeof form.phone === 'string' ? form.phone.trim() : '',
     address: typeof form.address === 'string' ? form.address.trim() : '',
     service: typeof form.service === 'string' ? form.service : '',
+    notes: (form.notes ?? '').trim(),
     sameDay: Boolean(form.sameDay) || isSameDayService(form.service),
   };
-
-  if (typeof form.notes === 'string') {
-    payload.notes = form.notes.trim();
-  }
-
-  return payload;
 }
 
 // Error dari server ditaruh di kolom yang sesuai.

@@ -89,13 +89,14 @@ test('halaman pemesanan (/) menampilkan Navbar, 2 FolderCard3D, pb-28, dan Embed
   assert.match(html, /Chat Admin via WhatsApp/);
 });
 
-test('OrderForm, pemetaan layanan UI, dan OrderConfirmation mencakup 17 layanan katalog tanpa merusak kontrak API', () => {
+test('OrderForm menyediakan catatan opsional (0/500), memetakan seluruh 17 layanan katalog, dan OrderConfirmation memiliki 1 tombol kembali', () => {
   const formHtml = renderToStaticMarkup(createElement(OrderForm, { onClose: () => {} }));
   assert.match(formHtml, /data-testid="input-customer-name"/);
   assert.match(formHtml, /data-testid="input-phone"/);
   assert.match(formHtml, /data-testid="input-address"/);
   assert.match(formHtml, /data-testid="tab-kiloan"/);
   assert.match(formHtml, /data-testid="tab-satuan"/);
+  assert.match(formHtml, /Catatan \(Opsional\)/i);
   assert.match(formHtml, /data-testid="input-notes"/);
   assert.match(formHtml, /0\/500/);
   assert.match(formHtml, /data-testid="btn-submit-order"/);
@@ -326,7 +327,7 @@ test('AdminDashboardView menampilkan filter status, catatan opsional, dropdown U
     phone: '081298765432',
     address: 'Jl. Sudirman No. 45, Bandung',
     service: 'Cuci setrika kiloan same day',
-    notes: 'Tolong pisahkan kemeja putih.',
+    notes: 'Pagar warna hijau',
     sameDay: true,
     status: 'diproses',
     createdAt: '2026-12-04T02:15:00.000Z',
@@ -357,7 +358,7 @@ test('AdminDashboardView menampilkan filter status, catatan opsional, dropdown U
   assert.match(populatedHtml, /Cuci Setrika Kiloan/);
   assert.match(populatedHtml, /Same Day/);
   assert.match(populatedHtml, /Catatan:/);
-  assert.match(populatedHtml, /Tolong pisahkan kemeja putih\./);
+  assert.match(populatedHtml, /Pagar warna hijau/);
   assert.match(populatedHtml, /09[.:]15 WIB/);
   assert.match(populatedHtml, /data-testid="admin-status-tabs"/);
   assert.match(populatedHtml, /<option value="dijemput" class="bg-\[#151c23\] text-\[#f5f7fa\]"/);
@@ -370,4 +371,56 @@ test('AdminDashboardView menampilkan filter status, catatan opsional, dropdown U
   assert.match(populatedHtml, /data-testid="admin-undo-toast"/);
   assert.match(populatedHtml, /Rina Putri dipindahkan ke Diproses/);
   assert.match(populatedHtml, /data-testid="toast-btn-undo"/);
+});
+
+test('dashboard: filter status menyaring daftar dan menampilkan jumlah per status', () => {
+  const orders = [
+    {
+      id: '1',
+      customerName: 'Budi',
+      phone: '0811',
+      service: 'Cuci lipat',
+      address: 'A',
+      status: 'dijemput',
+      sameDay: false,
+      notes: '',
+      createdAt: '2026-12-07T01:00:00Z',
+    },
+    {
+      id: '2',
+      customerName: 'Sari',
+      phone: '0812',
+      service: 'Cuci lipat',
+      address: 'B',
+      status: 'selesai',
+      sameDay: false,
+      notes: '',
+      createdAt: '2026-12-07T02:00:00Z',
+    },
+  ];
+
+  const html = renderToStaticMarkup(
+    createElement(AdminDashboardView, {
+      orders,
+      loading: false,
+      savingId: null,
+      notice: null,
+      filter: 'selesai',
+    }),
+  );
+  assert.match(html, /<span>Menunggu<\/span><span>1<\/span>/);
+  assert.match(html, /aria-pressed="true"[^>]*><span>Selesai<\/span><span>1<\/span>/);
+  assert.match(html, /Sari/);
+  assert.doesNotMatch(html, /Budi/);
+
+  const none = renderToStaticMarkup(
+    createElement(AdminDashboardView, {
+      orders,
+      loading: false,
+      savingId: null,
+      notice: null,
+      filter: 'diproses',
+    }),
+  );
+  assert.match(none, /Tidak ada pesanan dengan status diproses/);
 });

@@ -25,6 +25,11 @@ export default function App({ apiClient = api }) {
     isAdminLoggedIn,
   );
 
+  // Server gratis tidur saat sepi; satu panggilan ringan membangunkannya selagi pelanggan mengisi form.
+  useEffect(() => {
+    apiClient.warmUp?.();
+  }, [apiClient]);
+
   useEffect(() => {
     return registerUnauthorizedHandler(() => {
       navigate('/admin/login', { replace: true });
