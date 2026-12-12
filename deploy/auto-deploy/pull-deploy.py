@@ -1,13 +1,17 @@
 #!/usr/bin/env python3
-"""Auto-deploy frontend di VPS: tarik main terbaru, build image, restart unit.
+"""Auto-deploy frontend di VPS dari GHCR berdasarkan digest.
 
-Syarat di server: SOURCE_DIR adalah checkout git repo ini dengan deploy key
-read-only (~/.ssh/cinta-fe-deploy). Deploy hanya jalan bila SHA main di remote
-berbeda dari SHA yang tercatat di state; sesudah build, image ID baru dicatat
-sebagai digest hasil deploy. Gagal health-check -> rollback ke image sebelumnya.
-Jalan sebagai user biasa lewat systemd --user (timer), bukan root.
+Timer systemd user menjalankan script ini tiap 5 menit. Script membaca digest
+manifest `latest` di GHCR (token pull dari file rahasia di server), membandingkannya
+dengan digest yang tercatat, dan hanya saat berubah: pull persis digest itu,
+verifikasi hash manifest, tag ke image lokal, restart unit, lalu health check.
+Gagal di tengah jalan mengembalikan image sebelumnya. Hanya memakai Python stdlib
+dan perintah `podman`/`systemctl --user` yang sudah tersedia di VPS.
 """
+import base64
 import fcntl
+import hashlib
+import json
 import os
 import subprocess
 import sys
@@ -15,40 +19,64 @@ import time
 import urllib.request
 from pathlib import Path
 
-SOURCE_DIR = Path(os.environ.get("CINTA_FE_SOURCE_DIR", "~/Capstone Project/frontend")).expanduser()
-STATE_DIR = Path(os.environ.get("CINTA_STATE_DIR", "~/.local/state/cinta-autodeploy")).expanduser()
-IMAGE_TAG = os.environ.get("CINTA_FE_IMAGE", "localhost/cinta-laundry-frontend:latest")
-BUILD_ARG = os.environ.get("CINTA_FE_BUILD_ARG", "VITE_API_URL=https://backend-cinta.zuxler.my.id")
+IMAGE = os.environ.get("CINTA_FE_IMAGE", "ghcr.io/be-numba-one/frontend")
+REPO_PATH = IMAGE.split("/", 1)[1] if "/" in IMAGE else IMAGE
+TAG = os.environ.get("CINTA_FE_TAG", "latest")
+LOCAL_TAG = os.environ.get("CINTA_FE_LOCAL_TAG", "localhost/cinta-laundry-frontend:latest")
 UNIT = os.environ.get("CINTA_FE_UNIT", "cinta-laundry-frontend.service")
 HEALTH_URL = os.environ.get("CINTA_FE_HEALTH_URL", "https://cinta.zuxler.my.id/")
-SSH_KEY = Path(os.environ.get("CINTA_FE_SSH_KEY", "~/.ssh/cinta-fe-deploy")).expanduser()
+TOKEN_FILE = Path(os.environ.get("CINTA_GHCR_TOKEN_FILE", "~/.config/cinta/ghcr-token")).expanduser()
+GHCR_USER = os.environ.get("CINTA_GHCR_USER", "ftdaily")
+STATE_DIR = Path(os.environ.get("CINTA_STATE_DIR", "~/.local/state/cinta-autodeploy")).expanduser()
 
-GIT_ENV = {
-    **os.environ,
-    "GIT_TERMINAL_PROMPT": "0",
-    "GIT_SSH_COMMAND": (
-        f"ssh -i {SSH_KEY} -o IdentitiesOnly=yes -o BatchMode=yes "
-        "-o StrictHostKeyChecking=accept-new -o ConnectTimeout=15"
-    ),
-}
+ACCEPT = ", ".join([
+    "application/vnd.oci.image.index.v1+json",
+    "application/vnd.oci.image.manifest.v1+json",
+    "application/vnd.docker.distribution.manifest.list.v2+json",
+    "application/vnd.docker.distribution.manifest.v2+json",
+])
 
 
 def log(message):
     print(f"[cinta-autodeploy] {message}", flush=True)
 
 
-def run(cmd, cwd=None, env=None, timeout=900):
+def run(cmd, input_text=None, timeout=900):
     result = subprocess.run(
-        cmd, cwd=cwd, env=env, capture_output=True, text=True, timeout=timeout
+        cmd, input=input_text, capture_output=True, text=True, timeout=timeout
     )
     if result.returncode != 0:
         tail = (result.stderr or result.stdout).strip().splitlines()[-5:]
-        raise RuntimeError(f"{' '.join(cmd)} gagal: {'; '.join(tail)}")
+        raise RuntimeError(f"{' '.join(cmd[:2])} gagal: {'; '.join(tail)}")
     return result.stdout.strip()
 
 
-def git(*args):
-    return run(["git", *args], cwd=SOURCE_DIR, env=GIT_ENV, timeout=180)
+def http_get(url, headers=None, timeout=30):
+    req = urllib.request.Request(url, headers=headers or {})
+    with urllib.request.urlopen(req, timeout=timeout) as resp:
+        return resp.headers, resp.read()
+
+
+def registry_token(pat):
+    basic = base64.b64encode(f"{GHCR_USER}:{pat}".encode()).decode()
+    url = (
+        "https://ghcr.io/token?service=ghcr.io"
+        f"&scope=repository:{REPO_PATH}:pull"
+    )
+    _, body = http_get(url, {"Authorization": f"Basic {basic}", "Accept": "application/json"})
+    return json.loads(body)["token"]
+
+
+def remote_digest(bearer):
+    headers, body = http_get(
+        f"https://ghcr.io/v2/{REPO_PATH}/manifests/{TAG}",
+        {"Authorization": f"Bearer {bearer}", "Accept": ACCEPT},
+    )
+    digest = headers.get("Docker-Content-Digest", "")
+    actual = "sha256:" + hashlib.sha256(body).hexdigest()
+    if not digest or actual != digest:
+        raise RuntimeError(f"digest manifest tidak cocok (header={digest!r}, hitung={actual!r})")
+    return digest
 
 
 def read_state(name):
@@ -56,15 +84,9 @@ def read_state(name):
     return p.read_text().strip() if p.exists() else ""
 
 
-def write_state():
-    STATE_DIR.mkdir(parents=True, exist_ok=True)
-    (STATE_DIR / "frontend.sha").write_text(deployed_sha + "\n")
-    (STATE_DIR / "frontend.imageid").write_text(deployed_image_id + "\n")
-
-
-def image_id():
+def image_id(ref):
     try:
-        return run(["podman", "inspect", "--format", "{{.Id}}", IMAGE_TAG], timeout=60)
+        return run(["podman", "inspect", "--format", "{{.Id}}", ref], timeout=60)
     except Exception:
         return ""
 
@@ -84,40 +106,33 @@ except BlockingIOError:
     log("instance lain sedang berjalan, keluar")
     sys.exit(0)
 
+prev_image_id = ""
 try:
-    if not (SOURCE_DIR / ".git").exists():
-        log(f"SOURCE_DIR bukan checkout git: {SOURCE_DIR}")
+    if not TOKEN_FILE.exists() or not TOKEN_FILE.read_text().strip():
+        log(f"token GHCR belum dipasang di {TOKEN_FILE}; deploy dilewati")
         sys.exit(1)
+    pat = TOKEN_FILE.read_text().strip()
 
-    deployed_sha = read_state("frontend.sha")
-    git("fetch", "origin", "main")
-    remote_sha = git("rev-parse", "origin/main")
-
-    if remote_sha == deployed_sha:
-        log(f"main sudah di {remote_sha[:7]}, tidak ada yang perlu dideploy")
+    digest = remote_digest(registry_token(pat))
+    deployed_digest = read_state("frontend.digest")
+    if digest == deployed_digest:
+        log(f"digest {digest[7:19]} sudah ter-deploy, tidak ada perubahan")
         sys.exit(0)
 
-    if git("status", "--porcelain"):
-        log("working tree kotor, deploy dibatalkan")
-        sys.exit(1)
+    prev_image_id = image_id(LOCAL_TAG)
+    log(f"deploy baru: {deployed_digest[7:19] or '<none>'} -> {digest[7:19]}")
 
-    prev_image_id = image_id()
-    log(f"deploy baru: {deployed_sha[:7] or '<none>'} -> {remote_sha[:7]}")
+    run(["podman", "login", "ghcr.io", "-u", GHCR_USER, "--password-stdin"],
+        input_text=pat, timeout=120)
+    ref = f"{IMAGE}@{digest}"
+    run(["podman", "pull", ref], timeout=900)
 
-    git("pull", "--ff-only", "origin", "main")
-    if git("rev-parse", "HEAD") != remote_sha:
-        raise RuntimeError("HEAD tidak sama dengan origin/main sesudah pull")
+    deployed_image_id = image_id(ref)
+    if not deployed_image_id:
+        raise RuntimeError("image ID hasil pull kosong")
+    log(f"pull terverifikasi, image id: {deployed_image_id[:19]}")
 
-    run(
-        ["podman", "build", "--format", "docker", "--layers=false",
-         "--build-arg", BUILD_ARG, "-t", IMAGE_TAG, "."],
-        cwd=SOURCE_DIR, timeout=1200,
-    )
-    deployed_image_id = image_id()
-    if not deployed_image_id or deployed_image_id == prev_image_id:
-        raise RuntimeError("image ID hasil build kosong atau tidak berubah")
-    log(f"image terbangun, digest lokal (image id): {deployed_image_id[:19]}")
-
+    run(["podman", "tag", ref, LOCAL_TAG], timeout=60)
     run(["systemctl", "--user", "restart", UNIT], timeout=120)
 
     ok = False
@@ -129,18 +144,18 @@ try:
                 break
         except Exception:
             pass
-
     if not ok:
         raise RuntimeError("health check gagal sesudah restart")
 
-    write_state()
-    log(f"deploy sukses di {remote_sha[:7]}")
+    (STATE_DIR / "frontend.digest").write_text(digest + "\n")
+    (STATE_DIR / "frontend.imageid").write_text(deployed_image_id + "\n")
+    log("deploy sukses")
 except Exception as error:
     log(f"GAGAL: {error}")
-    if "prev_image_id" in dir() and prev_image_id:
+    if prev_image_id:
         log(f"rollback ke image sebelumnya {prev_image_id[:19]}")
         try:
-            run(["podman", "tag", prev_image_id, IMAGE_TAG], timeout=60)
+            run(["podman", "tag", prev_image_id, LOCAL_TAG], timeout=60)
             run(["systemctl", "--user", "restart", UNIT], timeout=120)
         except Exception as rollback_error:
             log(f"rollback juga gagal: {rollback_error}")
