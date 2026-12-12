@@ -1,48 +1,41 @@
-# Auto-deploy frontend di VPS (timer + git + build lokal)
+# Auto-deploy frontend di VPS (timer + GHCR digest)
 
-Timer systemd user di VPS memeriksa `main` repo ini tiap 5 menit. Bila SHA berubah,
-script menarik perubahan, membangun image frontend, me-restart unitnya, lalu memeriksa
-halaman publik. Gagal di tengah jalan mengembalikan image sebelumnya.
-Pull GHCR tidak dipakai karena paketnya private dan token pull belum tersedia;
-digest yang diverifikasi di sini adalah SHA commit remote dan image ID hasil build lokal.
+Timer systemd user di VPS memeriksa digest image `ghcr.io/be-numba-one/frontend:latest`
+tiap 5 menit. Bila digest berubah, script menarik image persis pada digest itu,
+memverifikasi hash manifest, me-restart unit frontend, lalu memeriksa halaman publik.
+Gagal di tengah jalan mengembalikan image sebelumnya.
 
 ## Pasang sekali di VPS (user `zuxler`)
 
-1. Buat deploy key read-only, lalu daftarkan public key-nya di
-   Settings → Deploy keys repo ini (centang *Allow read-only access*):
+1. Buat token pull GHCR read-only, lalu simpan di server (jangan lewat chat/repo):
 
    ```bash
-   ssh-keygen -t ed25519 -f ~/.ssh/cinta-fe-deploy -N '' -C cinta-fe-autodeploy@zuxler-vps
-   cat ~/.ssh/cinta-fe-deploy.pub
+   # Fine-grained PAT: repository frontend, permission Packages read-only,
+   # atau classic PAT dengan scope read:packages saja.
+   mkdir -p ~/.config/cinta
+   printf 'Isi token: '; stty -echo; read TOKEN; stty echo; echo
+   printf %s "$TOKEN" > ~/.config/cinta/ghcr-token
+   chmod 600 ~/.config/cinta/ghcr-token
+   unset TOKEN
    ```
 
-2. Jadikan folder sumber sebagai checkout git (cadangkan salinan lama dulu):
+2. Pasang script dan unit:
 
    ```bash
-   cd ~/Capstone\ Project
-   mv frontend frontend.pre-autodeploy
-   GIT_SSH_COMMAND='ssh -i ~/.ssh/cinta-fe-deploy -o IdentitiesOnly=yes -o StrictHostKeyChecking=accept-new' \
-     git clone git@github.com:be-numba-one/frontend.git frontend
-   ```
-
-3. Pasang script dan unit:
-
-   ```bash
-   install -m 0755 frontend/deploy/auto-deploy/pull-deploy.py ~/.local/bin/cinta-pull-deploy.py
-   cp frontend/deploy/auto-deploy/cinta-fe-autodeploy.service \
-      frontend/deploy/auto-deploy/cinta-fe-autodeploy.timer \
+   install -m 0755 deploy/auto-deploy/pull-deploy.py ~/.local/bin/cinta-pull-deploy.py
+   cp deploy/auto-deploy/cinta-fe-autodeploy.service \
+      deploy/auto-deploy/cinta-fe-autodeploy.timer \
       ~/.config/systemd/user/
    systemctl --user daemon-reload
    systemctl --user enable --now cinta-fe-autodeploy.timer
    ```
 
-4. Uji langsung tanpa menunggu timer:
+3. Uji langsung tanpa menunggu timer:
 
    ```bash
    systemctl --user start cinta-fe-autodeploy.service
    journalctl --user -u cinta-fe-autodeploy.service -n 30 --no-pager
    ```
 
-Catatan: `VITE_API_URL` yang terbake ditentukan `CINTA_FE_BUILD_ARG` di script
-(bawaan: backend VPS). State deploy tersimpan di
-`~/.local/state/cinta-autodeploy/frontend.sha` dan `frontend.imageid`.
+Catatan: user pemilik token dapat diganti lewat `CINTA_GHCR_USER`. State deploy
+(digest dan image ID) tersimpan di `~/.local/state/cinta-autodeploy/`.
