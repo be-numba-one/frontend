@@ -1,7 +1,7 @@
 # Uji end-to-end (peramban)
 
 Menjalankan alur utama di Chrome sungguhan: form pesanan, database, login admin, ubah status
-(dicek tersimpan setelah muat ulang), saringan status, logout, dan chat. Menyimpan screenshot
+(dicek tersimpan setelah muat ulang), tab status, logout, dan chat. Menyimpan screenshot
 tiap tahap di `e2e/output/` sebagai bukti untuk Project Brief.
 
 **Peringatan:** uji ini membuat satu pesanan nyata bernama "E2E Uji ..." di database yang
