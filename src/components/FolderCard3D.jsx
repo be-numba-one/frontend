@@ -24,15 +24,16 @@ export default function FolderCard3D({
 
   const cardInner = (
     <div
-      className={`relative aspect-[4/3] w-full overflow-clip transition-opacity duration-200 ${
+      className={`relative aspect-[4/3] w-full overflow-visible border-0 bg-transparent bg-none shadow-none outline-none transition-opacity duration-200 ${
         dimmed ? 'opacity-65' : 'opacity-100'
       }`}
     >
       <svg
         viewBox="0 0 480 360"
         fill="none"
+        overflow="visible"
         xmlns="http://www.w3.org/2000/svg"
-        className="h-full w-full drop-shadow-[0_18px_36px_rgba(0,0,0,0.34)] lg:drop-shadow-[0_22px_44px_rgba(0,0,0,0.36)]"
+        className="block h-full w-full overflow-visible border-0 bg-transparent shadow-none filter-none"
         aria-hidden="true"
       >
         <defs>
@@ -125,6 +126,7 @@ export default function FolderCard3D({
           fill={`url(#${frontGradId})`}
           stroke="rgba(255,255,255,0.28)"
           strokeWidth="1"
+          className="group-focus-visible:stroke-[#c5d7e8] group-focus-visible:stroke-[2]"
         />
         <path
           d="M 10 132 C 10 112 24 98 44 98 L 124 98 C 148 98 158 128 184 128 L 436 128 C 458 128 470 142 470 162 L 470 318 C 470 340 454 352 432 352 L 48 352 C 24 352 10 340 10 318 Z"
@@ -150,10 +152,12 @@ export default function FolderCard3D({
   );
 
   const triggerClass =
-    'group block w-full cursor-pointer rounded-[24px] border-0 bg-transparent text-left transition-transform duration-200 ease-out hover:-translate-y-1 focus:outline-none focus-visible:ring-2 focus-visible:ring-[#c5d7e8]';
+    'group block w-full cursor-pointer appearance-none overflow-visible border-0 bg-transparent bg-none p-0 text-left shadow-none outline-none [-webkit-tap-highlight-color:transparent] transition-transform duration-200 ease-out hover:-translate-y-1 hover:bg-transparent focus:bg-transparent focus:shadow-none focus:outline-none focus-visible:outline-none active:bg-transparent';
 
   return (
-    <div className={`flex w-full flex-col items-center gap-[10px] lg:gap-[12px] ${className}`}>
+    <div
+      className={`flex w-full flex-col items-center gap-[10px] overflow-visible border-0 bg-transparent shadow-none lg:gap-[12px] ${className}`}
+    >
       {to ? (
         <Link to={to} data-testid={testId} className={triggerClass} onClick={onClick}>
           {cardInner}
