@@ -4,10 +4,10 @@ import {
   getAdminToken,
   handleUnauthorizedRedirect,
 } from '../lib/auth.js';
-import { isSameDayOpen, SAME_DAY_CLOSED_MESSAGE } from '../lib/orderRules.js';
+import { getSameDayClosedMessage, isSameDayOpen } from '../lib/orderRules.js';
 
 const KEY = 'cinta-laundry-mock-orders';
-const wait = () => new Promise((resolve) => setTimeout(resolve, 600));
+const wait = () => new Promise((resolve) => setTimeout(resolve, 450));
 let memory = [];
 
 function requireMockAdmin() {
@@ -37,6 +37,10 @@ function save(orders) {
   }
 }
 
+export async function warmUp() {
+  return undefined;
+}
+
 export async function login({ username, password } = {}) {
   await wait();
   if (!username?.trim() || !password?.trim()) {
@@ -48,12 +52,13 @@ export async function login({ username, password } = {}) {
 export async function createOrder(input) {
   await wait();
   if (input.sameDay && !isSameDayOpen()) {
-    const error = new Error(SAME_DAY_CLOSED_MESSAGE);
+    const error = new Error(getSameDayClosedMessage());
     error.code = 'SAME_DAY_CLOSED';
     throw error;
   }
   const order = {
     ...input,
+    notes: typeof input.notes === 'string' ? input.notes : '',
     id: crypto.randomUUID(),
     status: 'dijemput',
     createdAt: new Date().toISOString(),

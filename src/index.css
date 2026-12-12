@@ -1,1 +1,201 @@
 @import "tailwindcss";
+
+@theme {
+  --font-sans: "Nunito", ui-rounded, "SF Pro Rounded", "Arial Rounded MT Bold",
+    -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif;
+
+  --color-canvas-deep: #0b1219;
+  --color-canvas-mid: #0f1822;
+  --color-canvas-navy: #131f2c;
+
+  --color-primary: #c5d7e8;
+  --color-on-primary: #0f172a;
+  --color-on-surface: #f5f7fa;
+  --color-on-surface-variant: #9fb0c0;
+  --color-outline: #5e6d7c;
+
+  --color-surface-container: #151c23;
+  --color-surface-container-high: #21323f;
+
+  --color-mint: #6ee7b7;
+  --color-on-mint-surface: #6ee7b7;
+  --color-error: #fca5a5;
+  --color-on-error-container: #fca5a5;
+}
+
+@layer base {
+  html {
+    background-color: #0b1219;
+    color-scheme: dark;
+    font-family: var(--font-sans);
+    -webkit-text-size-adjust: 100%;
+  }
+
+  body {
+    min-height: 100vh;
+    overflow-x: clip;
+  }
+}
+
+.atmosphere-bg {
+  background-color: #0b1219;
+  background-image:
+    radial-gradient(circle at 12% 8%, rgba(92, 122, 145, 0.18) 0%, transparent 45%),
+    radial-gradient(circle at 88% 68%, rgba(56, 86, 112, 0.14) 0%, transparent 46%),
+    linear-gradient(150deg, #0b1219 8%, #0f1822 54%, #131f2c 92%);
+}
+
+@media (min-width: 768px) {
+  .atmosphere-bg {
+    background-image:
+      radial-gradient(circle at 14% 18%, rgba(92, 122, 145, 0.18) 0%, transparent 44%),
+      radial-gradient(circle at 86% 62%, rgba(56, 86, 112, 0.14) 0%, transparent 46%),
+      linear-gradient(165.5deg, #0b1219 8.5%, #0f1822 54.2%, #131f2c 91.5%);
+  }
+}
+
+/* Permukaan kaca sesuai Figma: ZERO STROKES (border: 0) */
+.glass-card {
+  background: rgba(255, 255, 255, 0.045);
+  backdrop-filter: blur(26px);
+  -webkit-backdrop-filter: blur(26px);
+  border: 0;
+  box-shadow: 0 20px 44px rgba(0, 0, 0, 0.3);
+}
+
+.glass-pill {
+  background: rgba(255, 255, 255, 0.06);
+  backdrop-filter: blur(20px);
+  -webkit-backdrop-filter: blur(20px);
+  border: 0;
+}
+
+.glass-popover {
+  background: rgba(15, 24, 34, 0.92);
+  backdrop-filter: blur(30px);
+  -webkit-backdrop-filter: blur(30px);
+  border: 0;
+  box-shadow: 0 24px 56px rgba(0, 0, 0, 0.48);
+}
+
+@media (min-width: 768px) {
+  .glass-popover {
+    background: rgba(15, 24, 34, 0.88);
+    backdrop-filter: blur(32px);
+    -webkit-backdrop-filter: blur(32px);
+    box-shadow: 0 28px 64px rgba(0, 0, 0, 0.48);
+  }
+}
+
+.apple-siri-sheet {
+  background:
+    radial-gradient(circle at 50% 0%, rgba(197, 215, 232, 0.22) 0%, transparent 56%),
+    rgba(255, 255, 255, 0.086);
+  backdrop-filter: blur(28px);
+  -webkit-backdrop-filter: blur(28px);
+  border: 0;
+  box-shadow:
+    0 24px 56px rgba(0, 0, 0, 0.52),
+    0 0 36px rgba(197, 215, 232, 0.1);
+}
+
+.glass-input {
+  background: rgba(255, 255, 255, 0.05);
+  border: 0;
+}
+
+.glass-input:focus {
+  outline: none;
+  box-shadow: 0 0 0 2px rgba(197, 215, 232, 0.32);
+}
+
+.glass-input[aria-invalid="true"] {
+  background: rgba(252, 165, 165, 0.08);
+}
+
+.glass-select {
+  background-color: rgba(255, 255, 255, 0.05);
+  border: 0;
+}
+
+.glass-select:focus {
+  outline: none;
+  box-shadow: 0 0 0 2px rgba(197, 215, 232, 0.32);
+}
+
+.glass-select option {
+  background-color: #151c23;
+  color: #f5f7fa;
+}
+
+.glass-navbar {
+  background: rgba(11, 18, 25, 0.92);
+  backdrop-filter: blur(24px);
+  -webkit-backdrop-filter: blur(24px);
+  border: 0;
+}
+
+.rose-glass-alert {
+  background: rgba(252, 165, 165, 0.1);
+  backdrop-filter: blur(20px);
+  -webkit-backdrop-filter: blur(20px);
+  border: 0;
+}
+
+.mint-glass-btn {
+  background: rgba(52, 211, 153, 0.14);
+  backdrop-filter: blur(20px);
+  -webkit-backdrop-filter: blur(20px);
+  border: 0;
+}
+
+.featured-kiloan-card {
+  background-image: linear-gradient(
+    165deg,
+    rgba(168, 200, 225, 0.09) 8.49%,
+    rgba(255, 255, 255, 0.04) 91.51%
+  );
+}
+
+.dark-scrollbar {
+  scrollbar-width: thin;
+  scrollbar-color: rgba(197, 215, 232, 0.22) transparent;
+}
+
+.dark-scrollbar::-webkit-scrollbar {
+  width: 4px;
+}
+
+.dark-scrollbar::-webkit-scrollbar-track {
+  background: transparent;
+}
+
+.dark-scrollbar::-webkit-scrollbar-thumb {
+  background-color: rgba(197, 215, 232, 0.22);
+  border-radius: 9999px;
+}
+
+.dark-scrollbar::-webkit-scrollbar-thumb:hover {
+  background-color: rgba(197, 215, 232, 0.38);
+}
+
+@keyframes panelReveal {
+  from {
+    opacity: 0;
+    transform: translateY(6px);
+  }
+  to {
+    opacity: 1;
+    transform: translateY(0);
+  }
+}
+
+.animate-panel-reveal {
+  animation: panelReveal 200ms cubic-bezier(0.2, 0.8, 0.2, 1);
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .animate-panel-reveal {
+    animation: none;
+  }
+}

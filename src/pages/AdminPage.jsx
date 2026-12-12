@@ -2,177 +2,673 @@ import { useCallback, useEffect, useState, useSyncExternalStore } from 'react';
 import { Navigate, useNavigate } from 'react-router';
 
 import { api } from '../api/index.js';
-import Notice from '../components/Notice.jsx';
+import alertIcon from '../assets/icons/alert.svg';
+import closeIcon from '../assets/icons/close.svg';
+import logoutIcon from '../assets/icons/logout.svg';
+import pinIcon from '../assets/icons/pin.svg';
+import refreshIcon from '../assets/icons/refresh.svg';
+import undoCardIcon from '../assets/icons/undo-card.svg';
+import undoIcon from '../assets/icons/undo.svg';
 import {
   applyOrderStatusUpdate,
-  formatOrderTime,
   isAdminLoggedIn,
   logoutAdmin,
   subscribeAdminAuth,
 } from '../lib/auth.js';
-import { ALL, ORDER_LIST_LIMIT, countByStatus, filterOrders } from '../lib/orderFilter.js';
+import {
+  ALL,
+  countByStatus,
+  filterOrders,
+  ORDER_LIST_LIMIT,
+} from '../lib/orderFilter.js';
 import { STATUSES } from '../lib/orderRules.js';
+import { describeServiceSummary, formatOrderCode } from '../lib/serviceCatalogUi.js';
 
-const STATUS_BADGE = {
-  dijemput: 'bg-amber-100 text-amber-900',
-  diproses: 'bg-sky-100 text-sky-900',
-  selesai: 'bg-green-100 text-green-900',
+export const STATUS_META = {
+  dijemput: {
+    status: 'dijemput',
+    label: 'Menunggu',
+    optionLabel: 'Menunggu',
+    tabActiveClass: 'bg-[#fcd34d] text-[#0f172a]',
+    nextStatus: 'diproses',
+    nextLabel: 'Proses →',
+    nextButtonClass: 'bg-[#fcd34d] text-[#0f172a]',
+    prevStatus: null,
+    prevLabel: null,
+  },
+  diproses: {
+    status: 'diproses',
+    label: 'Diproses',
+    optionLabel: 'Diproses',
+    tabActiveClass: 'bg-[#7dd3fc] text-[#0f172a]',
+    nextStatus: 'selesai',
+    nextLabel: 'Selesai →',
+    nextButtonClass: 'bg-[#7dd3fc] text-[#0f172a]',
+    prevStatus: 'dijemput',
+    prevLabel: 'Menunggu',
+  },
+  selesai: {
+    status: 'selesai',
+    label: 'Selesai',
+    optionLabel: 'Selesai',
+    tabActiveClass: 'bg-[#6ee7b7] text-[#0f172a]',
+    nextStatus: null,
+    nextLabel: 'Kirim WA',
+    nextButtonClass: 'bg-[#6ee7b7] text-[#0f172a]',
+    prevStatus: 'diproses',
+    prevLabel: 'Diproses',
+  },
 };
 
-export function AdminDashboardView({
-  orders,
-  loading,
+export function normalizeWhatsappPhone(phone = '') {
+  const digits = String(phone).replace(/\D/g, '');
+  if (!digits) return '';
+  if (digits.startsWith('0')) {
+    return `62${digits.slice(1)}`;
+  }
+  return digits;
+}
+
+export function buildCustomerWhatsappUrl(order = {}) {
+  const waPhone = normalizeWhatsappPhone(order.phone);
+  const code = formatOrderCode(order.id);
+  const { summaryService } = describeServiceSummary(order.service, order.sameDay);
+  const statusText =
+    order.status === 'selesai'
+      ? 'sudah *Selesai* dan siap diantar/diambil'
+      : order.status === 'diproses'
+        ? 'sedang *Diproses*'
+        : 'sudah tercatat dan *Menunggu* penjemputan';
+
+  const message = `Halo Kak ${order.customerName || ''}, pesanan Cinta Laundry ${code} (${summaryService}) saat ini ${statusText}. Terima kasih!`;
+  const base = waPhone ? `https://wa.me/${waPhone}` : 'https://wa.me/';
+  return `${base}?text=${encodeURIComponent(message)}`;
+}
+
+function getOrderBadge(order) {
+  if (order.sameDay) return 'Same Day';
+  const { summaryEst } = describeServiceSummary(order.service, order.sameDay);
+  return summaryEst || 'Reguler';
+}
+
+function EmptyColumnCard({ label, isBoardEmpty }) {
+  return (
+    <div className="flex min-h-[172px] w-full flex-col items-center justify-center gap-[10px] rounded-[24px] border-0 bg-[#ffffff06] px-[20px] py-[28px] text-center backdrop-blur-[16px] lg:min-h-[206px]">
+      <span
+        aria-hidden="true"
+        className="flex size-[36px] items-center justify-center rounded-full bg-[#ffffff0a] text-[#5e6d7c]"
+      >
+        <svg
+          className="size-[18px]"
+          viewBox="0 0 24 24"
+          fill="none"
+          stroke="currentColor"
+          strokeWidth="1.6"
+        >
+          <path
+            strokeLinecap="round"
+            strokeLinejoin="round"
+            d="M20.25 7.5l-.625 10.632a2.25 2.25 0 01-2.247 2.118H6.622a2.25 2.25 0 01-2.247-2.118L3.75 7.5M10 11.25h4M3.375 7.5h17.25c.621 0 1.125-.504 1.125-1.125v-1.5c0-.621-.504-1.125-1.125-1.125H3.375c-.621 0-1.125.504-1.125 1.125v1.5c0 .621.504 1.125 1.125 1.125z"
+          />
+        </svg>
+      </span>
+      <p className="text-[13px] leading-[18px] font-medium text-[#5e6d7c]">
+        {isBoardEmpty
+          ? 'Belum ada pesanan.'
+          : `Belum ada pesanan di tahap ${label.toLowerCase()}.`}
+      </p>
+    </div>
+  );
+}
+
+function OrderCard({
+  order,
   savingId,
-  notice,
-  filter = ALL,
-  onFilterChange = () => {},
-  onRefresh,
-  onLogout,
   onChangeStatus,
+  onOpenDetail,
 }) {
-  const counts = countByStatus(orders);
-  const visible = filterOrders(orders, filter);
+  const meta = STATUS_META[order.status] ?? STATUS_META.dijemput;
+  const code = formatOrderCode(order.id);
+  const { summaryService } = describeServiceSummary(order.service, order.sameDay);
+  const badgeLabel = getOrderBadge(order);
+  const isSaving = savingId === order.id;
+  const waHref = buildCustomerWhatsappUrl(order);
 
   return (
-    <div className="space-y-4">
-      <div className="flex flex-wrap items-center justify-between gap-3">
-        <div>
-          <h1 className="text-lg font-semibold text-slate-900">Dashboard Admin</h1>
-          <p className="text-sm text-slate-600">Daftar pesanan pelanggan Cinta Laundry</p>
+    <article
+      data-testid={`admin-order-card-${order.id}`}
+      onClick={() => onOpenDetail(order)}
+      className="flex w-full cursor-pointer flex-col gap-[14px] rounded-[24px] border-0 bg-[#ffffff0d] p-[20px] shadow-[0px_16px_38px_0px_rgba(0,0,0,0.24)] backdrop-blur-[20px] transition-colors hover:bg-[#ffffff11]"
+    >
+      {/* Clickable Summary Region (5 Exact Figma Preview Fields) -> Opens Detail Pesanan Modal (34:64 / 59:137) */}
+      <div
+        role="button"
+        tabIndex={0}
+        aria-label={`Lihat detail pesanan ${order.customerName}`}
+        data-testid={`admin-open-detail-${order.id}`}
+        onKeyDown={(event) => {
+          if (event.key === 'Enter' || event.key === ' ') {
+            event.preventDefault();
+            onOpenDetail(order);
+          }
+        }}
+        className="flex w-full flex-col gap-[14px] text-left focus:outline-none"
+      >
+        {/* Row 1: Order Code + Customer Name (left) + Estimation Badge (right) (32:43 / 42:57) */}
+        <div className="flex w-full items-start justify-between gap-2">
+          <div className="flex min-w-0 flex-col gap-[2px]">
+            <p className="text-[12px] leading-[16px] font-medium tracking-[0.1px] text-[#9fb0c0]">
+              {code}
+            </p>
+            <h3 className="whitespace-normal break-words text-[16px] leading-[22px] font-semibold text-[#f5f7fa]">
+              {order.customerName}
+            </h3>
+          </div>
+          <span className="shrink-0 rounded-full border-0 bg-[#ffffff12] px-[10px] py-[2px] text-[12px] leading-[16px] font-medium tracking-[0.1px] text-[#f5f7fa] backdrop-blur-[20px]">
+            {badgeLabel}
+          </span>
         </div>
-        <div className="flex items-center gap-2">
+
+        {/* Row 2: Service Name (32:52 / 42:65) */}
+        <p className="whitespace-normal break-words text-[14px] leading-[20px] font-semibold text-[#f5f7fa]">
+          {summaryService}
+        </p>
+
+        {/* Row 3: Pin Icon + Pickup Address (wraps cleanly downwards, ZERO ellipsis/truncate) (32:55 / 42:68) */}
+        <div className="flex w-full items-start gap-[8px]">
+          <img
+            src={pinIcon}
+            alt=""
+            width="16"
+            height="16"
+            className="block size-[16px] shrink-0"
+          />
+          <p className="min-w-0 flex-1 whitespace-normal break-words text-[12px] leading-[16px] font-medium tracking-[0.1px] text-[#9fb0c0]">
+            {order.address}
+          </p>
+        </div>
+      </div>
+
+      {/* 1:1 Figma Kanban Action Row (32:61 / 50:61 / 33:61 / 42:74 / 42:101 / 42:131) */}
+      <div
+        onClick={(event) => event.stopPropagation()}
+        className="flex w-full items-center gap-[8px] pt-[4px]"
+      >
+        {meta.prevStatus && (
+          <button
+            type="button"
+            disabled={isSaving}
+            data-testid={`btn-prev-status-${order.id}`}
+            aria-label={`Kembalikan pesanan ${order.customerName} ke ${meta.prevLabel}`}
+            title={`Kembalikan ke ${meta.prevLabel}`}
+            onClick={(event) => {
+              event.stopPropagation();
+              onChangeStatus(order.id, meta.prevStatus);
+            }}
+            className="flex size-[44px] min-h-[44px] shrink-0 cursor-pointer items-center justify-center rounded-full border-0 bg-[#ffffff12] backdrop-blur-[20px] transition-colors hover:bg-[#ffffff1f] disabled:opacity-60"
+          >
+            <img
+              src={undoCardIcon}
+              alt=""
+              width="16"
+              height="16"
+              className="block size-[16px]"
+            />
+          </button>
+        )}
+
+        {meta.nextStatus ? (
+          <button
+            type="button"
+            disabled={isSaving}
+            data-testid={`btn-next-status-${order.id}`}
+            onClick={(event) => {
+              event.stopPropagation();
+              onChangeStatus(order.id, meta.nextStatus);
+            }}
+            className={`flex min-h-[44px] min-w-0 flex-1 cursor-pointer items-center justify-center rounded-full border-0 px-[16px] text-center text-[12px] leading-[16px] font-medium tracking-[0.1px] transition-opacity hover:opacity-90 disabled:opacity-60 ${meta.nextButtonClass}`}
+          >
+            {isSaving ? 'Menyimpan...' : meta.nextLabel}
+          </button>
+        ) : (
+          <a
+            href={waHref}
+            target="_blank"
+            rel="noreferrer"
+            data-testid={`btn-kirim-wa-${order.id}`}
+            onClick={(event) => event.stopPropagation()}
+            className="flex min-h-[44px] min-w-0 flex-1 items-center justify-center rounded-full border-0 bg-[#6ee7b7] px-[16px] text-center text-[14px] leading-[20px] font-medium text-[#0f172a] transition-opacity hover:opacity-90 lg:text-[12px] lg:leading-[16px] lg:tracking-[0.1px]"
+          >
+            Kirim WA
+          </a>
+        )}
+      </div>
+    </article>
+  );
+}
+
+export function AdminDashboardView({
+  orders = [],
+  loading = false,
+  savingId = null,
+  notice = null,
+  lastUndo = null,
+  filter,
+  onFilterChange = () => {},
+  hideHeaderLogout = false,
+  initialTab = 'dijemput',
+  initialSelectedOrderId = null,
+  onRefresh = () => {},
+  onLogout = () => {},
+  onChangeStatus = () => {},
+  onUndo = () => {},
+}) {
+  const [activeTab, setActiveTab] = useState(() =>
+    filter && STATUSES.includes(filter) ? filter : initialTab,
+  );
+  const [selectedOrderId, setSelectedOrderId] = useState(initialSelectedOrderId);
+
+  const isControlledFilter = filter !== undefined && filter !== ALL && STATUSES.includes(filter);
+  const currentMobileTab = isControlledFilter ? filter : activeTab;
+
+  const counts = countByStatus(orders);
+  const visibleOrders = filter !== undefined ? filterOrders(orders, filter) : orders;
+
+  const groupedOrders = {
+    dijemput: filterOrders(visibleOrders, 'dijemput'),
+    diproses: filterOrders(visibleOrders, 'diproses'),
+    selesai: filterOrders(visibleOrders, 'selesai'),
+  };
+
+  const selectedOrder =
+    selectedOrderId !== null
+      ? orders.find((order) => order.id === selectedOrderId) ?? null
+      : null;
+
+  useEffect(() => {
+    if (!selectedOrder) return undefined;
+    function handleKeyDown(event) {
+      if (event.key === 'Escape') {
+        setSelectedOrderId(null);
+      }
+    }
+    window.addEventListener('keydown', handleKeyDown);
+    return () => window.removeEventListener('keydown', handleKeyDown);
+  }, [selectedOrder]);
+
+  function handleSelectTab(statusKey) {
+    setActiveTab(statusKey);
+    onFilterChange(statusKey);
+  }
+
+  function handleStatusChange(orderId, nextStatus) {
+    onChangeStatus(orderId, nextStatus);
+    if (STATUSES.includes(nextStatus)) {
+      setActiveTab(nextStatus);
+      onFilterChange(nextStatus);
+    }
+  }
+
+  function handleUndoClick() {
+    if (!lastUndo) return;
+    const revertTab = lastUndo.fromStatus;
+    onUndo();
+    if (STATUSES.includes(revertTab)) {
+      setActiveTab(revertTab);
+      onFilterChange(revertTab);
+    }
+  }
+
+  return (
+    <div
+      data-testid="admin-dashboard-page"
+      className="mx-auto flex w-full max-w-[420px] flex-col gap-[20px] px-[20px] pt-[8px] pb-36 sm:max-w-[560px] md:px-[48px] lg:max-w-[1440px] lg:gap-[28px] lg:pt-[24px] lg:pb-[80px]"
+    >
+      {/* Top Section Header — 32:12 Mobile & 42:20 Desktop */}
+      <section className="flex w-full items-center justify-between gap-3 lg:items-end">
+        <div className="flex min-w-0 flex-col gap-[8px]">
+          <h1 className="text-[22px] leading-[28px] font-semibold tracking-[-0.55px] text-[#f5f7fa] lg:text-[36px] lg:leading-[44px] lg:tracking-[-0.9px]">
+            Dashboard Pesanan
+          </h1>
+
+          {/* Desktop Summary Strip (42:25) */}
+          <div className="hidden items-center gap-[16px] lg:flex">
+            <p className="text-[14px] leading-[20px]">
+              <span className="font-semibold text-[#f5f7fa]">{counts.dijemput}</span>{' '}
+              <span className="font-normal text-[#9fb0c0]">Menunggu</span>
+            </p>
+            <span className="text-[14px] leading-[20px] text-[#5e6d7c]">•</span>
+            <p className="text-[14px] leading-[20px]">
+              <span className="font-semibold text-[#f5f7fa]">{counts.diproses}</span>{' '}
+              <span className="font-normal text-[#9fb0c0]">Diproses</span>
+            </p>
+            <span className="text-[14px] leading-[20px] text-[#5e6d7c]">•</span>
+            <p className="text-[14px] leading-[20px]">
+              <span className="font-semibold text-[#f5f7fa]">{counts.selesai}</span>{' '}
+              <span className="font-normal text-[#9fb0c0]">Selesai</span>
+            </p>
+          </div>
+        </div>
+
+        {/* Action Buttons: Urungkan (Undo) + Muat ulang (+ standalone Keluar fallback) */}
+        <div className="flex shrink-0 items-center gap-[8px] lg:gap-[10px]">
+          <button
+            type="button"
+            onClick={handleUndoClick}
+            disabled={!lastUndo || Boolean(savingId)}
+            data-testid="admin-btn-undo"
+            aria-label="Urungkan perubahan terakhir"
+            title="Urungkan perubahan terakhir"
+            className={`flex size-[44px] min-h-[44px] items-center justify-center rounded-full border-0 bg-[#ffffff12] backdrop-blur-[20px] transition-opacity lg:w-auto lg:gap-[8px] lg:px-[16px] ${
+              lastUndo && !savingId
+                ? 'cursor-pointer opacity-100 hover:bg-[#ffffff1f]'
+                : 'cursor-not-allowed opacity-60'
+            }`}
+          >
+            <img src={undoIcon} alt="" width="16" height="16" className="block size-[16px]" />
+            <span className="hidden text-[14px] leading-[20px] font-medium text-[#f5f7fa] lg:inline">
+              Urungkan
+            </span>
+          </button>
+
           <button
             type="button"
             onClick={onRefresh}
             disabled={loading}
-            className="rounded border border-slate-300 bg-white px-3 py-2.5 text-sm font-medium text-slate-700 hover:bg-slate-50 disabled:opacity-60"
+            data-testid="admin-btn-refresh"
+            aria-label="Muat ulang"
+            title="Muat ulang"
+            className="flex size-[44px] min-h-[44px] cursor-pointer items-center justify-center rounded-full border-0 bg-[#ffffff12] backdrop-blur-[20px] transition-colors hover:bg-[#ffffff1f] disabled:opacity-60"
           >
-            {loading ? 'Memuat...' : 'Muat ulang'}
+            <img
+              src={refreshIcon}
+              alt=""
+              width="16"
+              height="16"
+              className={`block size-[16px] ${loading ? 'animate-spin' : ''}`}
+            />
+            <span className="sr-only">{loading ? 'Memuat...' : 'Muat ulang'}</span>
           </button>
-          <button
-            type="button"
-            onClick={onLogout}
-            className="rounded border border-red-200 bg-red-50 px-3 py-2.5 text-sm font-medium text-red-700 hover:bg-red-100"
-          >
-            Logout
-          </button>
-        </div>
-      </div>
 
-      {notice && <Notice type={notice.type}>{notice.message}</Notice>}
-      {loading && <Notice>Memuat pesanan...</Notice>}
-      {!loading && notice?.type !== 'error' && orders.length === 0 && (
-        <Notice>Belum ada pesanan.</Notice>
-      )}
-
-      {!loading && orders.length > 0 && (
-        <div role="group" aria-label="Saring pesanan menurut status" className="flex flex-wrap gap-2">
-          {[ALL, ...STATUSES].map((value) => (
+          {!hideHeaderLogout && (
             <button
-              key={value}
               type="button"
-              aria-pressed={filter === value}
-              onClick={() => onFilterChange(value)}
-              className={`rounded-full border px-3 py-2 text-sm font-medium ${
-                filter === value
-                  ? 'border-sky-700 bg-sky-700 text-white'
-                  : 'border-slate-300 bg-white text-slate-700 hover:bg-slate-50'
+              onClick={onLogout}
+              data-testid="admin-btn-logout-inline"
+              aria-label="Keluar"
+              title="Keluar"
+              className="flex size-[44px] min-h-[44px] cursor-pointer items-center justify-center rounded-full border-0 bg-[#ffffff12] backdrop-blur-[20px] transition-colors hover:bg-[#ffffff1f]"
+            >
+              <img src={logoutIcon} alt="" width="20" height="20" className="block size-[20px]" />
+              <span className="sr-only">Keluar</span>
+            </button>
+          )}
+        </div>
+      </section>
+
+      {/* Mobile Segmented Status Filter Tabs (32:24 / 35:24 / 33:24) */}
+      <div
+        role="tablist"
+        aria-label="Tahap pesanan"
+        data-testid="admin-status-tabs"
+        className="grid w-full grid-cols-3 gap-[4px] rounded-full border-0 bg-[#ffffff12] p-[4px] backdrop-blur-[20px] lg:hidden"
+      >
+        {STATUSES.map((statusKey) => {
+          const meta = STATUS_META[statusKey];
+          const isActive = currentMobileTab === statusKey;
+          const count = counts[statusKey] ?? 0;
+          return (
+            <button
+              key={statusKey}
+              type="button"
+              role="tab"
+              aria-selected={isActive}
+              aria-pressed={isActive}
+              data-testid={`admin-tab-${statusKey}`}
+              onClick={() => handleSelectTab(statusKey)}
+              className={`flex min-h-[40px] cursor-pointer items-center justify-center gap-[6px] rounded-full border-0 px-[8px] text-center text-[12px] leading-[16px] font-medium tracking-[0.1px] transition-colors ${
+                isActive
+                  ? meta.tabActiveClass
+                  : 'bg-transparent text-[#9fb0c0] hover:text-[#f5f7fa]'
               }`}
             >
-              {value === ALL ? 'Semua' : value} ({counts[value]})
+              <span>{meta.label}</span>
+              <span>{count}</span>
             </button>
-          ))}
+          );
+        })}
+      </div>
+
+      {!loading && orders.length >= ORDER_LIST_LIMIT && (
+        <p className="px-[4px] text-[12px] leading-[16px] text-[#9fb0c0]">
+          Menampilkan {ORDER_LIST_LIMIT} pesanan terbaru.
+        </p>
+      )}
+
+      {/* Rose-Glass Error Alert or Status Feedback */}
+      {notice?.type === 'error' && (
+        <div
+          role="alert"
+          data-testid="admin-error-banner"
+          className="flex w-full items-start gap-[10px] rounded-[24px] border-0 bg-[#fca5a51a] px-[16px] py-[12px] backdrop-blur-[20px]"
+        >
+          <span className="flex shrink-0 items-start pt-[2px]">
+            <img src={alertIcon} alt="" width="16" height="16" className="block size-[16px]" />
+          </span>
+          <p className="break-words text-[12px] leading-[16px] font-medium tracking-[0.1px] text-[#fca5a5]">
+            {notice.message}
+          </p>
         </div>
       )}
 
-      {!loading && orders.length >= ORDER_LIST_LIMIT && (
-        <p className="text-xs text-slate-500">Menampilkan {ORDER_LIST_LIMIT} pesanan terbaru.</p>
+      {notice && notice.type !== 'error' && !lastUndo && (
+        <div
+          role="status"
+          data-testid="admin-status-notice"
+          className="rounded-[24px] border-0 bg-[#ffffff12] px-[16px] py-[12px] text-[12px] leading-[16px] font-medium tracking-[0.1px] text-[#f5f7fa] backdrop-blur-[20px]"
+        >
+          {notice.message}
+        </div>
       )}
 
-      {!loading && orders.length > 0 && visible.length === 0 && (
-        <Notice>Tidak ada pesanan dengan status {filter}.</Notice>
+      {loading && orders.length === 0 && (
+        <div
+          role="status"
+          className="rounded-[24px] border-0 bg-[#ffffff0d] p-[24px] text-center text-[14px] leading-[20px] text-[#9fb0c0] backdrop-blur-[20px]"
+        >
+          Memuat pesanan...
+        </div>
       )}
 
-      {!loading && visible.length > 0 && (
-        <ul className="space-y-3">
-          {visible.map((order) => (
-            <li
-              key={order.id}
-              className="space-y-3 rounded-lg border border-slate-200 bg-white p-4 text-sm"
-            >
-              <div className="flex flex-wrap items-start justify-between gap-2">
-                <div className="min-w-0 max-w-full">
-                  <p className="break-words font-semibold text-slate-900">{order.customerName}</p>
-                  <p className="break-words text-slate-600">No. HP: {order.phone}</p>
-                </div>
-                <div className="flex flex-wrap items-center gap-1.5">
-                  {order.sameDay && (
-                    <span className="rounded-full bg-amber-100 px-2.5 py-0.5 text-xs font-medium text-amber-900">
-                      Same Day
-                    </span>
-                  )}
-                  <span
-                    className={`rounded-full px-2.5 py-0.5 text-xs font-medium ${STATUS_BADGE[order.status] ?? 'bg-slate-100 text-slate-800'}`}
-                  >
-                    Status: {order.status}
+      {!loading && orders.length > 0 && isControlledFilter && visibleOrders.length === 0 && (
+        <div
+          role="status"
+          data-testid="admin-empty-filter"
+          className="rounded-[24px] border-0 bg-[#ffffff0d] p-[24px] text-center text-[14px] leading-[20px] text-[#9fb0c0] backdrop-blur-[20px]"
+        >
+          Tidak ada pesanan dengan status {filter}.
+        </div>
+      )}
+
+      {/* Kanban Board: 1 Active Column on Mobile, 3 Columns on Desktop (42:46) */}
+      {!loading && !(orders.length > 0 && isControlledFilter && visibleOrders.length === 0) && (
+        <section
+          aria-label="Papan status pesanan"
+          data-testid="admin-kanban-board"
+          className="grid w-full grid-cols-1 gap-[14px] lg:grid-cols-3 lg:items-start lg:gap-[20px]"
+        >
+          {STATUSES.map((statusKey) => {
+            if (isControlledFilter && statusKey !== filter) {
+              return null;
+            }
+            const meta = STATUS_META[statusKey];
+            const columnOrders = groupedOrders[statusKey] ?? [];
+            const isMobileVisible = currentMobileTab === statusKey;
+
+            return (
+              <div
+                key={statusKey}
+                data-testid={`admin-column-${statusKey}`}
+                className={`${
+                  isMobileVisible ? 'flex' : 'hidden lg:flex'
+                } w-full flex-col gap-[12px]`}
+              >
+                {/* Desktop Column Header (42:48 / 42:78 / 42:108) */}
+                <header className="hidden w-full items-center justify-between px-[4px] lg:flex">
+                  <h2 className="text-[16px] leading-[22px] font-semibold text-[#f5f7fa]">
+                    {meta.label}
+                  </h2>
+                  <span className="rounded-full border-0 bg-[#ffffff12] px-[10px] py-[2px] text-[12px] leading-[16px] font-medium tracking-[0.1px] text-[#f5f7fa] backdrop-blur-[20px]">
+                    {counts[statusKey] ?? 0}
+                  </span>
+                </header>
+
+                {columnOrders.length === 0 ? (
+                  <EmptyColumnCard
+                    label={meta.label}
+                    isBoardEmpty={orders.length === 0}
+                  />
+                ) : (
+                  <div className="flex w-full flex-col gap-[14px] lg:gap-[12px]">
+                    {columnOrders.map((order) => (
+                      <OrderCard
+                        key={order.id}
+                        order={order}
+                        savingId={savingId}
+                        onChangeStatus={handleStatusChange}
+                        onOpenDetail={(item) => setSelectedOrderId(item.id)}
+                      />
+                    ))}
+                  </div>
+                )}
+              </div>
+            );
+          })}
+        </section>
+      )}
+
+      {/* Undo Toast — 35:90 Mobile (bottom-[96px]) & 60:140 Desktop (bottom-[32px]) */}
+      {lastUndo && (
+        <div
+          role="status"
+          data-testid="admin-undo-toast"
+          className="animate-panel-reveal fixed bottom-[96px] left-1/2 z-40 flex w-[calc(100%-2rem)] max-w-[358px] -translate-x-1/2 items-center justify-between gap-[16px] rounded-full border-0 bg-[#0b1219eb] px-[16px] py-[10px] shadow-[0px_25px_50px_0px_rgba(0,0,0,0.4)] backdrop-blur-[24px] lg:bottom-[32px] lg:w-auto lg:max-w-[480px] lg:bg-[#ffffff12] lg:px-[20px] lg:backdrop-blur-[20px]"
+        >
+          <p className="min-w-0 whitespace-normal break-words text-[12px] leading-[16px] font-medium tracking-[0.1px] text-[#f5f7fa] lg:text-[14px] lg:leading-[20px] lg:tracking-normal">
+            {lastUndo.customerName} dipindahkan ke{' '}
+            {STATUS_META[lastUndo.toStatus]?.label ?? lastUndo.toStatus}
+          </p>
+          <button
+            type="button"
+            onClick={handleUndoClick}
+            disabled={Boolean(savingId)}
+            data-testid="toast-btn-undo"
+            className="shrink-0 cursor-pointer border-0 bg-transparent p-0 text-[12px] leading-[16px] font-medium tracking-[0.1px] text-[#fcd34d] transition-opacity hover:opacity-85 disabled:opacity-60 lg:text-[14px] lg:leading-[20px] lg:tracking-normal lg:text-[#c5d7e8]"
+          >
+            Urungkan
+          </button>
+        </div>
+      )}
+
+      {/* Detail Pesanan Modal — 34:64 Mobile (w-358px p-20px) & 59:137 Desktop (w-512px p-24px) */}
+      {selectedOrder && (
+        <div
+          role="dialog"
+          aria-modal="true"
+          aria-label={`Detail pesanan ${selectedOrder.customerName}`}
+          data-testid="admin-order-detail-modal"
+          onClick={(event) => {
+            if (event.target === event.currentTarget) {
+              setSelectedOrderId(null);
+            }
+          }}
+          className="fixed inset-0 z-[60] flex items-center justify-center bg-[#00000099] p-[16px] backdrop-blur-[4px] lg:p-[24px]"
+        >
+          <div className="animate-panel-reveal flex w-full max-w-[358px] flex-col gap-[20px] rounded-[24px] border-0 bg-[#ffffff0d] p-[20px] shadow-[0px_25px_50px_0px_rgba(0,0,0,0.4)] backdrop-blur-[20px] lg:max-w-[512px] lg:gap-[24px] lg:p-[24px]">
+            <div className="flex w-full items-start justify-between gap-3">
+              <div className="flex min-w-0 flex-col gap-[2px] lg:gap-[4px]">
+                <p className="text-[12px] leading-[16px] font-medium tracking-[0.1px] text-[#9fb0c0]">
+                  {formatOrderCode(selectedOrder.id)}
+                </p>
+                <h2 className="whitespace-normal break-words text-[22px] leading-[28px] font-semibold tracking-[-0.55px] text-[#f5f7fa]">
+                  {selectedOrder.customerName}
+                </h2>
+                <p className="whitespace-normal break-words text-[14px] leading-[20px] font-normal text-[#9fb0c0]">
+                  {selectedOrder.phone}
+                </p>
+              </div>
+
+              <button
+                type="button"
+                onClick={() => setSelectedOrderId(null)}
+                aria-label="Tutup detail pesanan"
+                data-testid="btn-close-order-detail"
+                className="flex size-[44px] min-h-[44px] shrink-0 cursor-pointer items-center justify-center rounded-full border-0 bg-[#ffffff12] backdrop-blur-[20px] transition-colors hover:bg-[#ffffff1f]"
+              >
+                <img src={closeIcon} alt="" width="20" height="20" className="block size-[20px]" />
+              </button>
+            </div>
+
+            <div className="flex w-full flex-col gap-[14px] lg:gap-[16px]">
+              <div className="flex w-full flex-col gap-[4px]">
+                <p className="text-[12px] leading-[16px] font-medium tracking-[0.1px] text-[#9fb0c0]">
+                  Layanan
+                </p>
+                <div className="flex w-full items-center justify-between gap-2">
+                  <p className="whitespace-normal break-words text-[14px] leading-[20px] font-semibold text-[#f5f7fa]">
+                    {describeServiceSummary(selectedOrder.service, selectedOrder.sameDay)
+                      .summaryService}
+                  </p>
+                  <span className="shrink-0 rounded-full border-0 bg-[#ffffff12] px-[10px] py-[2px] text-[12px] leading-[16px] font-medium tracking-[0.1px] text-[#f5f7fa] backdrop-blur-[20px]">
+                    {getOrderBadge(selectedOrder)}
                   </span>
                 </div>
               </div>
 
-              <div className="space-y-1 text-slate-700">
-                <p>
-                  <span className="font-medium text-slate-900">Layanan:</span> {order.service}
+              <div className="flex w-full flex-col gap-[2px]">
+                <p className="text-[12px] leading-[16px] font-medium tracking-[0.1px] text-[#9fb0c0]">
+                  Alamat Jemput
                 </p>
-                <p className="break-words">
-                  <span className="font-medium text-slate-900">Alamat:</span> {order.address}
-                </p>
-                {order.notes && (
-                  <p className="whitespace-pre-line break-words">
-                    <span className="font-medium text-slate-900">Catatan:</span> {order.notes}
-                  </p>
-                )}
-                <p className="text-xs text-slate-500">
-                  Waktu masuk: {formatOrderTime(order.createdAt)}
+                <p className="whitespace-normal break-words text-[14px] leading-[20px] font-normal text-[#f5f7fa]">
+                  {selectedOrder.address}
                 </p>
               </div>
 
-              <div className="border-t border-slate-100 pt-2">
-                <label className="flex flex-wrap items-center gap-2 text-slate-800">
-                  <span className="font-medium">Ubah status</span>
-                  <select
-                    aria-label={`Ubah status pesanan ${order.customerName}`}
-                    className="rounded border border-slate-300 bg-white px-3 py-2 text-base font-normal disabled:opacity-60"
-                    value={order.status}
-                    disabled={savingId === order.id}
-                    onChange={(event) => onChangeStatus(order.id, event.target.value)}
-                  >
-                    {STATUSES.map((status) => (
-                      <option key={status} value={status}>
-                        {status}
-                      </option>
-                    ))}
-                  </select>
-                  {savingId === order.id && (
-                    <span className="text-xs text-slate-500">Menyimpan...</span>
-                  )}
-                </label>
-              </div>
-            </li>
-          ))}
-        </ul>
+              {selectedOrder.notes && (
+                <p
+                  data-testid="modal-order-notes"
+                  className="whitespace-pre-line break-words text-[12px] leading-[16px] font-medium tracking-[0.1px]"
+                >
+                  <span className="text-[#f5f7fa]">Catatan: </span>
+                  <span className="text-[#9fb0c0]">{selectedOrder.notes}</span>
+                </p>
+              )}
+            </div>
+
+            <a
+              href={buildCustomerWhatsappUrl(selectedOrder)}
+              target="_blank"
+              rel="noreferrer"
+              data-testid="modal-btn-kirim-wa"
+              className="flex min-h-[44px] w-full items-center justify-center rounded-full border-0 bg-[#6ee7b7] px-[20px] text-[14px] leading-[20px] font-medium text-[#0f172a] transition-opacity hover:opacity-90"
+            >
+              Kirim WA ke Pelanggan
+            </a>
+          </div>
+        </div>
       )}
     </div>
   );
 }
 
-export default function AdminPage({ apiClient = api }) {
+export default function AdminPage({ apiClient = api, hideHeaderLogout = false }) {
   const navigate = useNavigate();
   const loggedIn = useSyncExternalStore(subscribeAdminAuth, isAdminLoggedIn, isAdminLoggedIn);
   const [orders, setOrders] = useState([]);
   const [loading, setLoading] = useState(true);
   const [savingId, setSavingId] = useState(null);
   const [notice, setNotice] = useState(null);
-  const [filter, setFilter] = useState(ALL);
+  const [lastUndo, setLastUndo] = useState(null);
 
   const refresh = useCallback(async () => {
     setLoading(true);
@@ -201,13 +697,27 @@ export default function AdminPage({ apiClient = api }) {
     logoutAdmin(navigate);
   }
 
-  async function changeStatus(id, status) {
+  async function changeStatus(id, nextStatus, { isUndo = false } = {}) {
+    const previousOrder = orders.find((item) => item.id === id);
+    if (previousOrder && previousOrder.status === nextStatus) return;
+
     setSavingId(id);
     setNotice(null);
     try {
-      const updated = await apiClient.updateOrderStatus(id, status);
+      const updated = await apiClient.updateOrderStatus(id, nextStatus);
       setOrders((current) => applyOrderStatusUpdate(current, id, updated));
-      setNotice({ type: 'success', message: 'Status pesanan berhasil diperbarui.' });
+
+      if (!isUndo && previousOrder) {
+        setLastUndo({
+          orderId: id,
+          customerName: previousOrder.customerName,
+          fromStatus: previousOrder.status,
+          toStatus: nextStatus,
+        });
+      } else if (isUndo) {
+        setLastUndo(null);
+        setNotice({ type: 'success', message: 'Perubahan status berhasil diurungkan.' });
+      }
     } catch (error) {
       if (error?.status === 401 || !isAdminLoggedIn()) return;
       setNotice({ type: 'error', message: error.message });
@@ -216,17 +726,23 @@ export default function AdminPage({ apiClient = api }) {
     }
   }
 
+  async function handleUndo() {
+    if (!lastUndo || savingId) return;
+    await changeStatus(lastUndo.orderId, lastUndo.fromStatus, { isUndo: true });
+  }
+
   return (
     <AdminDashboardView
       orders={orders}
       loading={loading}
       savingId={savingId}
       notice={notice}
-      filter={filter}
-      onFilterChange={setFilter}
+      lastUndo={lastUndo}
+      hideHeaderLogout={hideHeaderLogout}
       onRefresh={refresh}
       onLogout={handleLogout}
-      onChangeStatus={changeStatus}
+      onChangeStatus={(id, nextStatus) => changeStatus(id, nextStatus)}
+      onUndo={handleUndo}
     />
   );
 }
