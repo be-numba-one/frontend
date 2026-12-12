@@ -241,7 +241,7 @@ test('rute /admin/login menampilkan UI dark-glass Figma lengkap beserta rose-gla
     createElement(AdminLoginView, {
       username: 'admin',
       password: '',
-      error: 'Terlalu banyak percobaan masuk. Silakan tunggu 5 menit sebelum mencoba lagi.',
+      error: 'Terlalu banyak percobaan masuk. Silakan tunggu 15 menit sebelum mencoba lagi.',
       loading: false,
       onUsernameChange: () => {},
       onPasswordChange: () => {},
