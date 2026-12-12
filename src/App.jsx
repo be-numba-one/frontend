@@ -66,9 +66,18 @@ export default function App({ apiClient = api }) {
   return (
     <div className="atmosphere-bg flex min-h-screen flex-col text-on-surface">
       {isMock && (
-        <p className="border-0 bg-[#ffffff0a] px-4 py-2 text-center text-xs text-on-surface-variant">
-          Mode data tiruan: pesanan hanya tersimpan di browser ini.
-        </p>
+        <div className="w-full px-[20px] pt-[12px] pb-[2px] md:px-[48px] md:pt-[14px]">
+          <div
+            role="status"
+            data-testid="mock-mode-banner"
+            className="mx-auto flex w-fit max-w-full items-center justify-center gap-[8px] rounded-full border-0 bg-[#ffffff12] px-[16px] py-[6px] text-center text-[12px] leading-[16px] font-medium tracking-[0.1px] text-[#9fb0c0] backdrop-blur-[20px]"
+          >
+            <span className="size-[6px] shrink-0 rounded-full bg-[#fcd34d]" aria-hidden="true" />
+            <span className="break-words">
+              Mode data tiruan: pesanan hanya tersimpan di browser ini.
+            </span>
+          </div>
+        </div>
       )}
 
       <Navbar onOrderNow={handleOrderNow} rightSlot={adminLogoutSlot} />

@@ -167,7 +167,7 @@ export default function OrderForm({
     <article
       id="order-form-card"
       data-testid="order-form-panel"
-      className="animate-panel-reveal flex w-full flex-col gap-[20px] lg:gap-[24px]"
+      className="animate-panel-reveal flex w-full flex-col gap-[24px] lg:gap-[28px]"
     >
       <header className="flex items-center justify-between gap-3">
         <h2 className="text-[22px] leading-[28px] font-semibold tracking-[-0.2px] text-[#f5f7fa]">
@@ -200,11 +200,11 @@ export default function OrderForm({
         ref={formRef}
         onSubmit={handleSubmit}
         noValidate
-        className="flex flex-col gap-[20px]"
+        className="flex flex-col gap-[24px] lg:gap-[28px]"
       >
-        {/* Data Pemesan (46:24 / 51:57: gap-12px, tiap field gap-6px, input h-44px rounded-full bg-[#ffffff0d] border-0) */}
-        <div className="flex flex-col gap-[12px]">
-          <div className="flex flex-col gap-[6px]">
+        {/* Data Pemesan: jarak antar field diperlebar secara konsisten di Mobile & Desktop */}
+        <div className="flex flex-col gap-[18px] lg:gap-[20px]">
+          <div className="flex flex-col gap-[8px]">
             <label
               htmlFor="input-nama"
               className="px-[4px] text-[12px] leading-[16px] font-medium tracking-[0.1px] text-[#9fb0c0]"
@@ -231,7 +231,7 @@ export default function OrderForm({
             )}
           </div>
 
-          <div className="flex flex-col gap-[6px]">
+          <div className="flex flex-col gap-[8px]">
             <label
               htmlFor="input-wa"
               className="px-[4px] text-[12px] leading-[16px] font-medium tracking-[0.1px] text-[#9fb0c0]"
@@ -259,7 +259,7 @@ export default function OrderForm({
             )}
           </div>
 
-          <div className="flex flex-col gap-[6px]">
+          <div className="flex flex-col gap-[8px]">
             <label
               htmlFor="input-alamat"
               className="px-[4px] text-[12px] leading-[16px] font-medium tracking-[0.1px] text-[#9fb0c0]"
@@ -333,176 +333,156 @@ export default function OrderForm({
           </div>
 
           {selection.category === 'kiloan' ? (
-            <div className="flex flex-col gap-[10px]">
-              {/* 46:51 Mobile (h-40px text-12px gap-6px) / 51:84 Desktop (h-40px text-14px gap-8px), rounded-[24px], border-0 */}
-              <div className="grid grid-cols-3 gap-[6px] lg:gap-[8px]">
-                {KILOAN_TYPES.map((item) => {
-                  const isActive = selection.kiloanType === item.key;
-                  return (
-                    <button
-                      key={item.key}
-                      type="button"
-                      data-testid={item.testId}
-                      disabled={loading}
-                      onClick={() => updateSelection({ kiloanType: item.key })}
-                      aria-pressed={isActive}
-                      className={`flex h-[40px] cursor-pointer items-center justify-center rounded-[24px] border-0 px-[8px] py-[8px] text-center text-[12px] leading-[16px] font-medium tracking-[0.1px] text-[#f5f7fa] transition-colors lg:px-[12px] lg:text-[14px] lg:leading-[20px] lg:tracking-normal ${
-                        isActive
-                          ? 'bg-[#c5d7e833]'
-                          : 'bg-[#ffffff0d] hover:bg-white/[0.08]'
-                      }`}
-                    >
-                      {item.label}
-                    </button>
-                  );
-                })}
-              </div>
-
-              {/* Estimasi Selesai (46:59 / 51:92) */}
-              <div className="flex flex-col gap-[8px] pt-[4px]">
-                <div className="flex items-center justify-between gap-2 px-[4px]">
-                  <span className="text-[12px] leading-[16px] font-medium tracking-[0.1px] text-[#9fb0c0]">
-                    Estimasi Selesai
-                  </span>
-                  <span
-                    data-testid="estimasi-info"
-                    className="text-right text-[12px] leading-[16px] font-medium tracking-[0.1px] text-[#9fb0c0]"
+            <div className="grid grid-cols-3 gap-[8px] lg:gap-[10px]">
+              {KILOAN_TYPES.map((item) => {
+                const isActive = selection.kiloanType === item.key;
+                return (
+                  <button
+                    key={item.key}
+                    type="button"
+                    data-testid={item.testId}
+                    disabled={loading}
+                    onClick={() => updateSelection({ kiloanType: item.key })}
+                    aria-pressed={isActive}
+                    className={`flex h-[40px] cursor-pointer items-center justify-center rounded-[24px] border-0 px-[8px] py-[8px] text-center text-[12px] leading-[16px] font-medium tracking-[0.1px] text-[#f5f7fa] transition-colors lg:px-[12px] lg:text-[14px] lg:leading-[20px] lg:tracking-normal ${
+                      isActive
+                        ? 'bg-[#c5d7e833]'
+                        : 'bg-[#ffffff0d] hover:bg-white/[0.08]'
+                    }`}
                   >
-                    {resolved.note}
-                  </span>
-                </div>
-
-                {activeKiloanType.viaAdmin ? (
-                  /* 49:66 Mobile & 54:99 Desktop: 1 kartu penuh h-[50px] rounded-[24px] bg-[#c5d7e8] text-[#0f172a] border-0 */
-                  <a
-                    href={tanyaAdminWaHref}
-                    target="_blank"
-                    rel="noopener noreferrer"
-                    data-testid="btn-tanya-admin-wa"
-                    className="flex h-[50px] w-full flex-col items-center justify-center gap-[2px] rounded-[24px] border-0 bg-[#c5d7e8] px-[10px] py-[8px] text-center text-[#0f172a] transition-opacity hover:opacity-90"
-                  >
-                    <span className="text-[12px] leading-[16px] font-semibold tracking-[0.1px]">
-                      Via Admin
-                    </span>
-                    <span className="text-[12px] leading-[16px] font-medium tracking-[0.1px] opacity-90">
-                      Konfirmasi saat jemput
-                    </span>
-                  </a>
-                ) : (
-                  /* 46:65 Mobile (grid-cols-2) & 51:98 Desktop (lg:grid-cols-4), h-[50px] rounded-[24px] border-0 */
-                  <div className="grid grid-cols-2 gap-[6px] lg:grid-cols-4">
-                    {activeKiloanType.tiers.map((tier) => {
-                      const isActive = selection.kiloanTier === tier.key;
-                      return (
-                        <button
-                          key={tier.key}
-                          type="button"
-                          data-testid={tier.testId}
-                          disabled={loading}
-                          aria-pressed={isActive}
-                          onClick={() => updateSelection({ kiloanTier: tier.key })}
-                          className={`flex h-[50px] cursor-pointer flex-col items-center justify-center gap-[2px] rounded-[24px] border-0 px-[10px] py-[8px] text-center transition-colors ${
-                            isActive
-                              ? 'bg-[#c5d7e8] text-[#0f172a]'
-                              : 'bg-[#ffffff0a] text-[#f5f7fa] hover:bg-white/10'
-                          }`}
-                        >
-                          <span className="text-[12px] leading-[16px] font-semibold tracking-[0.1px]">
-                            {tier.label}
-                          </span>
-                          <span
-                            className={`text-[12px] leading-[16px] font-medium tracking-[0.1px] tabular-nums ${
-                              isActive ? 'text-[#0f172a] opacity-90' : 'text-[#9fb0c0]'
-                            }`}
-                          >
-                            {tier.priceLabel}
-                          </span>
-                        </button>
-                      );
-                    })}
-                  </div>
-                )}
-              </div>
+                    {item.label}
+                  </button>
+                );
+              })}
             </div>
           ) : (
-            <div className="flex flex-col gap-[10px]">
-              {/* 48:51 Mobile (h-40px gap-6px text-12px) & 53:84 Desktop (h-44px gap-8px text-14px), rounded-[24px], border-0 */}
-              <div className="grid grid-cols-2 gap-[6px] lg:gap-[8px]">
-                {SATUAN_ITEMS.map((item) => {
-                  const isActive = selection.satuanKey === item.key;
+            <div className="grid grid-cols-2 gap-[8px] lg:gap-[10px]">
+              {SATUAN_ITEMS.map((item) => {
+                const isActive = selection.satuanKey === item.key;
+                return (
+                  <button
+                    key={item.key}
+                    type="button"
+                    data-testid={item.testId}
+                    disabled={loading}
+                    aria-pressed={isActive}
+                    onClick={() => handleSelectSatuanItem(item)}
+                    className={`flex h-[40px] cursor-pointer items-center justify-center rounded-[24px] border-0 px-[12px] py-[8px] text-center text-[12px] leading-[16px] font-medium tracking-[0.1px] text-[#f5f7fa] transition-colors lg:h-[44px] lg:px-[14px] lg:py-[10px] lg:text-[14px] lg:leading-[20px] lg:tracking-normal ${
+                      item.fullWidth ? 'col-span-2' : ''
+                    } ${
+                      isActive
+                        ? 'bg-[#c5d7e833]'
+                        : 'bg-[#ffffff0d] hover:bg-white/[0.08]'
+                    }`}
+                  >
+                    {item.label}
+                  </button>
+                );
+              })}
+            </div>
+          )}
+        </div>
+
+        {/* Estimasi Selesai (Kiloan & Satuan): hanya menampilkan durasi/hari di sebelah kanan */}
+        <div className="flex flex-col gap-[10px]">
+          <div className="flex items-center justify-between gap-2 px-[4px]">
+            <span className="text-[12px] leading-[16px] font-medium tracking-[0.1px] text-[#9fb0c0]">
+              Estimasi Selesai
+            </span>
+            <span
+              data-testid="estimasi-info"
+              className="text-right text-[12px] leading-[16px] font-medium tracking-[0.1px] text-[#9fb0c0]"
+            >
+              {resolved.summaryEst}
+            </span>
+          </div>
+
+          {selection.category === 'kiloan' ? (
+            activeKiloanType.viaAdmin ? (
+              <a
+                href={tanyaAdminWaHref}
+                target="_blank"
+                rel="noopener noreferrer"
+                data-testid="btn-tanya-admin-wa"
+                className="flex h-[50px] w-full flex-col items-center justify-center gap-[2px] rounded-[24px] border-0 bg-[#c5d7e8] px-[10px] py-[8px] text-center text-[#0f172a] transition-opacity hover:opacity-90"
+              >
+                <span className="text-[12px] leading-[16px] font-semibold tracking-[0.1px]">
+                  Via Admin
+                </span>
+                <span className="text-[12px] leading-[16px] font-medium tracking-[0.1px] opacity-90">
+                  Konfirmasi saat jemput
+                </span>
+              </a>
+            ) : (
+              <div className="grid grid-cols-2 gap-[8px] lg:grid-cols-4">
+                {activeKiloanType.tiers.map((tier) => {
+                  const isActive = selection.kiloanTier === tier.key;
                   return (
                     <button
-                      key={item.key}
+                      key={tier.key}
                       type="button"
-                      data-testid={item.testId}
+                      data-testid={tier.testId}
                       disabled={loading}
                       aria-pressed={isActive}
-                      onClick={() => handleSelectSatuanItem(item)}
-                      className={`flex h-[40px] cursor-pointer items-center justify-center rounded-[24px] border-0 px-[12px] py-[8px] text-center text-[12px] leading-[16px] font-medium tracking-[0.1px] text-[#f5f7fa] transition-colors lg:h-[44px] lg:px-[14px] lg:py-[10px] lg:text-[14px] lg:leading-[20px] lg:tracking-normal ${
-                        item.fullWidth ? 'col-span-2' : ''
-                      } ${
+                      onClick={() => updateSelection({ kiloanTier: tier.key })}
+                      className={`flex h-[50px] cursor-pointer flex-col items-center justify-center gap-[2px] rounded-[24px] border-0 px-[10px] py-[8px] text-center transition-colors ${
                         isActive
-                          ? 'bg-[#c5d7e833]'
-                          : 'bg-[#ffffff0d] hover:bg-white/[0.08]'
+                          ? 'bg-[#c5d7e8] text-[#0f172a]'
+                          : 'bg-[#ffffff0a] text-[#f5f7fa] hover:bg-white/10'
                       }`}
                     >
-                      {item.label}
+                      <span className="text-[12px] leading-[16px] font-semibold tracking-[0.1px]">
+                        {tier.label}
+                      </span>
+                      <span
+                        className={`text-[12px] leading-[16px] font-medium tracking-[0.1px] tabular-nums ${
+                          isActive ? 'text-[#0f172a] opacity-90' : 'text-[#9fb0c0]'
+                        }`}
+                      >
+                        {tier.priceLabel}
+                      </span>
                     </button>
                   );
                 })}
               </div>
-
-              <div className="flex flex-col gap-[8px] pt-[4px]">
-                <div className="flex items-center justify-between gap-2 px-[4px]">
-                  <span className="text-[12px] leading-[16px] font-medium tracking-[0.1px] text-[#9fb0c0]">
-                    Estimasi Selesai
-                  </span>
-                  <span
-                    data-testid="estimasi-info"
-                    className="text-right text-[12px] leading-[16px] font-medium tracking-[0.1px] text-[#c5d7e8]"
+            )
+          ) : (
+            <div
+              className={`grid gap-[8px] ${
+                activeSatuanItem.tiers.length === 1 ? 'grid-cols-1' : 'grid-cols-3'
+              }`}
+            >
+              {activeSatuanItem.tiers.map((tier) => {
+                const isActive =
+                  activeSatuanItem.tiers.length === 1 ||
+                  selection.satuanTier === tier.key;
+                return (
+                  <button
+                    key={tier.key}
+                    type="button"
+                    data-testid={`satuan-tier-${tier.key}`}
+                    disabled={loading}
+                    aria-pressed={isActive}
+                    onClick={() => updateSelection({ satuanTier: tier.key })}
+                    className={`flex h-[50px] cursor-pointer flex-col items-center justify-center gap-[2px] rounded-[24px] border-0 p-[8px] text-center transition-colors lg:px-[12px] ${
+                      isActive
+                        ? 'bg-[#c5d7e8] text-[#0f172a]'
+                        : 'bg-[#ffffff0a] text-[#f5f7fa] hover:bg-white/10'
+                    }`}
                   >
-                    {resolved.note}
-                  </span>
-                </div>
-
-                <div
-                  className={`grid gap-[6px] ${
-                    activeSatuanItem.tiers.length === 1 ? 'grid-cols-1' : 'grid-cols-3'
-                  }`}
-                >
-                  {activeSatuanItem.tiers.map((tier) => {
-                    const isActive =
-                      activeSatuanItem.tiers.length === 1 ||
-                      selection.satuanTier === tier.key;
-                    return (
-                      <button
-                        key={tier.key}
-                        type="button"
-                        data-testid={`satuan-tier-${tier.key}`}
-                        disabled={loading}
-                        aria-pressed={isActive}
-                        onClick={() => updateSelection({ satuanTier: tier.key })}
-                        className={`flex h-[50px] cursor-pointer flex-col items-center justify-center gap-[2px] rounded-[24px] border-0 p-[8px] text-center transition-colors lg:px-[12px] ${
-                          isActive
-                            ? 'bg-[#c5d7e8] text-[#0f172a]'
-                            : 'bg-[#ffffff0a] text-[#f5f7fa] hover:bg-white/10'
-                        }`}
-                      >
-                        <span className="text-[12px] leading-[16px] font-semibold tracking-[0.1px]">
-                          {tier.label}
-                        </span>
-                        <span
-                          className={`text-[12px] leading-[16px] font-medium tracking-[0.1px] tabular-nums ${
-                            isActive ? 'text-[#0f172a] opacity-90' : 'text-[#9fb0c0]'
-                          }`}
-                        >
-                          {tier.priceLabel}
-                        </span>
-                      </button>
-                    );
-                  })}
-                </div>
-              </div>
+                    <span className="text-[12px] leading-[16px] font-semibold tracking-[0.1px]">
+                      {tier.label}
+                    </span>
+                    <span
+                      className={`text-[12px] leading-[16px] font-medium tracking-[0.1px] tabular-nums ${
+                        isActive ? 'text-[#0f172a] opacity-90' : 'text-[#9fb0c0]'
+                      }`}
+                    >
+                      {tier.priceLabel}
+                    </span>
+                  </button>
+                );
+              })}
             </div>
           )}
         </div>

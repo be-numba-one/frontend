@@ -96,10 +96,20 @@ test('OrderForm menyediakan catatan opsional (0/500), memetakan seluruh 17 layan
   assert.match(formHtml, /data-testid="input-address"/);
   assert.match(formHtml, /data-testid="tab-kiloan"/);
   assert.match(formHtml, /data-testid="tab-satuan"/);
+  assert.match(formHtml, /data-testid="estimasi-info"[^>]*>3 Hari<\/span>/);
+  assert.doesNotMatch(formHtml, /hari kerja|Pilih kecepatan layanan/i);
   assert.match(formHtml, /Catatan \(Opsional\)/i);
   assert.match(formHtml, /data-testid="input-notes"/);
   assert.match(formHtml, /0\/500/);
   assert.match(formHtml, /data-testid="btn-submit-order"/);
+
+  const satuanFormHtml = renderToStaticMarkup(
+    createElement(OrderForm, {
+      preset: { category: 'satuan', satuanKey: 'jas-tebal', satuanTier: '4-hari' },
+    }),
+  );
+  assert.match(satuanFormHtml, /data-testid="estimasi-info"[^>]*>4 Hari<\/span>/);
+  assert.doesNotMatch(satuanFormHtml, /hari kerja|Pilih kecepatan layanan|Estimasi tetap/i);
 
   const cuciLipatHtml = renderToStaticMarkup(
     createElement(OrderForm, {
@@ -197,6 +207,9 @@ test('rute /harga dan /layanan menampilkan akordeon Figma Kiloan & Satuan lengka
   assert.match(satuanHtml, /Rp13\.000/);
   assert.match(satuanHtml, /\/set/);
   assert.match(satuanHtml, /Jas Tebal \/ Jas Pengantin/);
+  assert.match(satuanHtml, /Estimasi 3 hari/);
+  assert.match(satuanHtml, /Estimasi 4 hari/);
+  assert.doesNotMatch(satuanHtml, />Formal<|>Seragam<|>Eksklusif<|penanganan khusus/i);
   assert.match(satuanHtml, /Rp20\.000/);
 });
 
@@ -310,7 +323,7 @@ test('rute /admin melindungi dashboard jika belum login dan menampilkan tombol K
   assert.match(authenticatedHtml, /Memuat pesanan\.\.\./);
 });
 
-test('AdminDashboardView menampilkan filter status, catatan opsional, dropdown Ubah status beropsi gelap, Kirim WA, dan Undo toast', () => {
+test('AdminDashboardView menampilkan kartu Kanban 1:1 Figma (tanpa dropdown/telepon/jam/potong teks), tombol status, Undo toast, dan Modal Detail Pesanan', () => {
   const emptyHtml = renderToStaticMarkup(
     createElement(AdminDashboardView, {
       orders: [],
@@ -319,58 +332,140 @@ test('AdminDashboardView menampilkan filter status, catatan opsional, dropdown U
       notice: null,
     }),
   );
+  assert.match(emptyHtml, /data-testid="admin-kanban-board"/);
   assert.match(emptyHtml, /Belum ada pesanan\./);
+  assert.doesNotMatch(emptyHtml, /<select/);
 
-  const sampleOrder = {
+  const waitingOrder = {
     id: '2049abcd-1111-2222-3333-444444444444',
-    customerName: 'Rina Putri',
-    phone: '081298765432',
-    address: 'Jl. Sudirman No. 45, Bandung',
+    customerName: 'Budi Santoso',
+    phone: '0857-1129-4430',
+    address: 'Jl. H. M. Tohir No. 14, RT 03/RW 02, Kel. Pondok Cina, Kec. Beji, Depok 16424',
     service: 'Cuci setrika kiloan same day',
-    notes: 'Pagar warna hijau',
+    notes: 'Tolong pisahkan kemeja putih dan jemput sebelum pukul 11.30 WIB.',
     sameDay: true,
+    status: 'dijemput',
+    createdAt: '2026-12-04T02:15:00.000Z',
+  };
+
+  const processingOrder = {
+    id: '2048bcde-1111-2222-3333-444444444444',
+    customerName: 'Rina Kusuma',
+    phone: '081298765432',
+    address: 'Jl. Melati No. 12, Kel. Sukamaju, Depok',
+    service: 'Cuci setrika kiloan 1 hari',
+    notes: 'Pagar warna hijau',
+    sameDay: false,
     status: 'diproses',
     createdAt: '2026-12-04T02:15:00.000Z',
   };
 
-  const waUrl = buildCustomerWhatsappUrl(sampleOrder);
+  const completedOrder = {
+    id: '2047efgh-1111-2222-3333-444444444444',
+    customerName: 'Siti Aminah Rahmawati',
+    phone: '081377778888',
+    address: 'Jl. Kenanga Raya No. 8, Blok B2, Depok',
+    service: 'Jas tebal/jas pengantin 4 hari',
+    notes: '',
+    sameDay: false,
+    status: 'selesai',
+    createdAt: '2026-12-04T01:00:00.000Z',
+  };
+
+  const waUrl = buildCustomerWhatsappUrl(processingOrder);
   assert.match(waUrl, /^https:\/\/wa\.me\/6281298765432\?text=/);
 
-  const populatedHtml = renderToStaticMarkup(
+  const boardHtml = renderToStaticMarkup(
     createElement(AdminDashboardView, {
-      orders: [sampleOrder],
+      orders: [waitingOrder, processingOrder, completedOrder],
       loading: false,
       savingId: null,
       notice: null,
       lastUndo: {
-        orderId: sampleOrder.id,
-        customerName: sampleOrder.customerName,
+        orderId: processingOrder.id,
+        customerName: processingOrder.customerName,
         fromStatus: 'dijemput',
         toStatus: 'diproses',
       },
     }),
   );
 
-  assert.match(populatedHtml, /#CL-2049/);
-  assert.match(populatedHtml, /Rina Putri/);
-  assert.match(populatedHtml, /081298765432/);
-  assert.match(populatedHtml, /Jl\. Sudirman No\. 45, Bandung/);
-  assert.match(populatedHtml, /Cuci Setrika Kiloan/);
-  assert.match(populatedHtml, /Same Day/);
-  assert.match(populatedHtml, /Catatan:/);
-  assert.match(populatedHtml, /Pagar warna hijau/);
-  assert.match(populatedHtml, /09[.:]15 WIB/);
-  assert.match(populatedHtml, /data-testid="admin-status-tabs"/);
-  assert.match(populatedHtml, /<option value="dijemput" class="bg-\[#151c23\] text-\[#f5f7fa\]"/);
+  // Aturan mutlak: tidak ada <select>, tidak ada nomor telepon/jam/catatan di preview card, dan tidak ada truncate/ellipsis
+  assert.doesNotMatch(boardHtml, /<select/);
+  assert.doesNotMatch(boardHtml, /0857-1129-4430/);
+  assert.doesNotMatch(boardHtml, /081298765432/);
+  assert.doesNotMatch(boardHtml, /09[.:]15 WIB/);
+  assert.doesNotMatch(boardHtml, /Catatan:/);
+  assert.doesNotMatch(boardHtml, /truncate|line-clamp|text-ellipsis/);
+
+  // 5 info kartu preview + tombol per status sesuai Figma
+  assert.match(boardHtml, /#CL-2049/);
+  assert.match(boardHtml, /Budi Santoso/);
+  assert.match(boardHtml, /Same Day/);
+  assert.match(boardHtml, /Cuci Setrika Kiloan/);
   assert.match(
-    populatedHtml,
-    /<option value="diproses"[^>]*selected=""/,
+    boardHtml,
+    /Jl\. H\. M\. Tohir No\. 14, RT 03\/RW 02, Kel\. Pondok Cina, Kec\. Beji, Depok 16424/,
   );
-  assert.match(populatedHtml, /<option value="selesai" class="bg-\[#151c23\] text-\[#f5f7fa\]"/);
-  assert.match(populatedHtml, /Kirim WA/);
-  assert.match(populatedHtml, /data-testid="admin-undo-toast"/);
-  assert.match(populatedHtml, /Rina Putri dipindahkan ke Diproses/);
-  assert.match(populatedHtml, /data-testid="toast-btn-undo"/);
+  assert.match(boardHtml, /Proses →/);
+  assert.doesNotMatch(boardHtml, new RegExp(`btn-prev-status-${waitingOrder.id}`));
+  assert.doesNotMatch(boardHtml, new RegExp(`btn-kirim-wa-${waitingOrder.id}`));
+
+  assert.match(boardHtml, /#CL-2048/);
+  assert.match(boardHtml, /Rina Kusuma/);
+  assert.match(boardHtml, /1 Hari/);
+  assert.match(boardHtml, new RegExp(`btn-prev-status-${processingOrder.id}`));
+  assert.match(boardHtml, /Selesai →/);
+  assert.doesNotMatch(boardHtml, new RegExp(`btn-kirim-wa-${processingOrder.id}`));
+
+  assert.match(boardHtml, /#CL-2047/);
+  assert.match(boardHtml, /Siti Aminah Rahmawati/);
+  assert.match(boardHtml, /4 Hari/);
+  assert.match(boardHtml, /Jas Tebal \/ Jas Pengantin/);
+  assert.match(boardHtml, new RegExp(`btn-prev-status-${completedOrder.id}`));
+  assert.match(boardHtml, new RegExp(`btn-kirim-wa-${completedOrder.id}`));
+  assert.match(boardHtml, />Kirim WA</);
+
+  // Filter tab mobile & Undo toast
+  assert.match(boardHtml, /data-testid="admin-status-tabs"/);
+  assert.match(boardHtml, /data-testid="admin-undo-toast"/);
+  assert.match(boardHtml, /Rina Kusuma dipindahkan ke Diproses/);
+  assert.match(boardHtml, /data-testid="toast-btn-undo"/);
+
+  // Modal Detail Pesanan (saat kartu diklik)
+  const modalHtml = renderToStaticMarkup(
+    createElement(AdminDashboardView, {
+      orders: [waitingOrder, completedOrder],
+      loading: false,
+      savingId: null,
+      notice: null,
+      initialSelectedOrderId: waitingOrder.id,
+    }),
+  );
+
+  assert.match(modalHtml, /data-testid="admin-order-detail-modal"/);
+  assert.match(modalHtml, /data-testid="btn-close-order-detail"/);
+  assert.match(modalHtml, /0857-1129-4430/);
+  assert.doesNotMatch(modalHtml, /09[.:]15 WIB/);
+  assert.match(modalHtml, />Layanan</);
+  assert.match(modalHtml, />Alamat Jemput</);
+  assert.match(modalHtml, /data-testid="modal-order-notes"/);
+  assert.match(modalHtml, /Catatan:/);
+  assert.match(modalHtml, /Tolong pisahkan kemeja putih dan jemput sebelum pukul 11\.30 WIB\./);
+  assert.match(modalHtml, /data-testid="modal-btn-kirim-wa"/);
+  assert.match(modalHtml, /Kirim WA ke Pelanggan/);
+
+  // Modal tanpa catatan tidak menampilkan baris Catatan:
+  const modalNoNotesHtml = renderToStaticMarkup(
+    createElement(AdminDashboardView, {
+      orders: [completedOrder],
+      loading: false,
+      savingId: null,
+      notice: null,
+      initialSelectedOrderId: completedOrder.id,
+    }),
+  );
+  assert.doesNotMatch(modalNoNotesHtml, /data-testid="modal-order-notes"/);
 });
 
 test('dashboard: filter status menyaring daftar dan menampilkan jumlah per status', () => {

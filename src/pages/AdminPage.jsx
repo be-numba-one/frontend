@@ -11,7 +11,6 @@ import undoCardIcon from '../assets/icons/undo-card.svg';
 import undoIcon from '../assets/icons/undo.svg';
 import {
   applyOrderStatusUpdate,
-  formatOrderTime,
   isAdminLoggedIn,
   logoutAdmin,
   subscribeAdminAuth,
@@ -29,7 +28,7 @@ export const STATUS_META = {
   dijemput: {
     status: 'dijemput',
     label: 'Menunggu',
-    optionLabel: 'Menunggu (Dijemput)',
+    optionLabel: 'Menunggu',
     tabActiveClass: 'bg-[#fcd34d] text-[#0f172a]',
     nextStatus: 'diproses',
     nextLabel: 'Proses →',
@@ -92,6 +91,36 @@ function getOrderBadge(order) {
   return summaryEst || 'Reguler';
 }
 
+function EmptyColumnCard({ label, isBoardEmpty }) {
+  return (
+    <div className="flex min-h-[172px] w-full flex-col items-center justify-center gap-[10px] rounded-[24px] border-0 bg-[#ffffff06] px-[20px] py-[28px] text-center backdrop-blur-[16px] lg:min-h-[206px]">
+      <span
+        aria-hidden="true"
+        className="flex size-[36px] items-center justify-center rounded-full bg-[#ffffff0a] text-[#5e6d7c]"
+      >
+        <svg
+          className="size-[18px]"
+          viewBox="0 0 24 24"
+          fill="none"
+          stroke="currentColor"
+          strokeWidth="1.6"
+        >
+          <path
+            strokeLinecap="round"
+            strokeLinejoin="round"
+            d="M20.25 7.5l-.625 10.632a2.25 2.25 0 01-2.247 2.118H6.622a2.25 2.25 0 01-2.247-2.118L3.75 7.5M10 11.25h4M3.375 7.5h17.25c.621 0 1.125-.504 1.125-1.125v-1.5c0-.621-.504-1.125-1.125-1.125H3.375c-.621 0-1.125.504-1.125 1.125v1.5c0 .621.504 1.125 1.125 1.125z"
+          />
+        </svg>
+      </span>
+      <p className="text-[13px] leading-[18px] font-medium text-[#5e6d7c]">
+        {isBoardEmpty
+          ? 'Belum ada pesanan.'
+          : `Belum ada pesanan di tahap ${label.toLowerCase()}.`}
+      </p>
+    </div>
+  );
+}
+
 function OrderCard({
   order,
   savingId,
@@ -108,28 +137,30 @@ function OrderCard({
   return (
     <article
       data-testid={`admin-order-card-${order.id}`}
-      className="flex w-full flex-col gap-[14px] rounded-[24px] border-0 bg-[#ffffff0d] p-[20px] shadow-[0px_16px_38px_0px_rgba(0,0,0,0.24)] backdrop-blur-[20px]"
+      onClick={() => onOpenDetail(order)}
+      className="flex w-full cursor-pointer flex-col gap-[14px] rounded-[24px] border-0 bg-[#ffffff0d] p-[20px] shadow-[0px_16px_38px_0px_rgba(0,0,0,0.24)] backdrop-blur-[20px] transition-colors hover:bg-[#ffffff11]"
     >
-      {/* Clickable Summary Region -> Opens Detail Pesanan Modal (34:64 / 59:137) */}
+      {/* Clickable Summary Region (5 Exact Figma Preview Fields) -> Opens Detail Pesanan Modal (34:64 / 59:137) */}
       <div
         role="button"
         tabIndex={0}
+        aria-label={`Lihat detail pesanan ${order.customerName}`}
         data-testid={`admin-open-detail-${order.id}`}
-        onClick={() => onOpenDetail(order)}
         onKeyDown={(event) => {
           if (event.key === 'Enter' || event.key === ' ') {
             event.preventDefault();
             onOpenDetail(order);
           }
         }}
-        className="flex w-full cursor-pointer flex-col gap-[14px] text-left focus:outline-none"
+        className="flex w-full flex-col gap-[14px] text-left focus:outline-none"
       >
+        {/* Row 1: Order Code + Customer Name (left) + Estimation Badge (right) (32:43 / 42:57) */}
         <div className="flex w-full items-start justify-between gap-2">
           <div className="flex min-w-0 flex-col gap-[2px]">
             <p className="text-[12px] leading-[16px] font-medium tracking-[0.1px] text-[#9fb0c0]">
               {code}
             </p>
-            <h3 className="break-words text-[16px] leading-[22px] font-semibold text-[#f5f7fa]">
+            <h3 className="whitespace-normal break-words text-[16px] leading-[22px] font-semibold text-[#f5f7fa]">
               {order.customerName}
             </h3>
           </div>
@@ -138,17 +169,13 @@ function OrderCard({
           </span>
         </div>
 
-        <div className="flex flex-col gap-[2px]">
-          <p className="break-words text-[14px] leading-[20px] font-semibold text-[#f5f7fa]">
-            {summaryService}
-          </p>
-          <p className="break-words text-[12px] leading-[16px] text-[#9fb0c0]">
-            {order.phone}
-            {order.createdAt ? ` • ${formatOrderTime(order.createdAt)}` : ''}
-          </p>
-        </div>
+        {/* Row 2: Service Name (32:52 / 42:65) */}
+        <p className="whitespace-normal break-words text-[14px] leading-[20px] font-semibold text-[#f5f7fa]">
+          {summaryService}
+        </p>
 
-        <div className="flex w-full items-center gap-[8px]">
+        {/* Row 3: Pin Icon + Pickup Address (wraps cleanly downwards, ZERO ellipsis/truncate) (32:55 / 42:68) */}
+        <div className="flex w-full items-start gap-[8px]">
           <img
             src={pinIcon}
             alt=""
@@ -156,50 +183,17 @@ function OrderCard({
             height="16"
             className="block size-[16px] shrink-0"
           />
-          <p className="min-w-0 flex-1 truncate text-[12px] leading-[16px] font-medium tracking-[0.1px] text-[#9fb0c0]">
+          <p className="min-w-0 flex-1 whitespace-normal break-words text-[12px] leading-[16px] font-medium tracking-[0.1px] text-[#9fb0c0]">
             {order.address}
           </p>
         </div>
-
-        {order.notes && (
-          <div
-            data-testid={`admin-order-notes-${order.id}`}
-            className="w-full rounded-[16px] border-0 bg-[#ffffff0a] px-[12px] py-[8px] text-[12px] leading-[16px] tracking-[0.1px]"
-          >
-            <span className="font-medium text-[#f5f7fa]">Catatan: </span>
-            <span className="whitespace-pre-line break-words text-[#9fb0c0]">{order.notes}</span>
-          </div>
-        )}
       </div>
 
-      {/* Dropdown Ubah Status (dark <option> bg-[#151c23] text-[#f5f7fa]) */}
-      <div className="flex w-full items-center gap-[8px]">
-        <label htmlFor={`select-status-${order.id}`} className="sr-only">
-          Ubah status pesanan {order.customerName}
-        </label>
-        <select
-          id={`select-status-${order.id}`}
-          aria-label={`Ubah status pesanan ${order.customerName}`}
-          data-testid={`select-status-${order.id}`}
-          value={order.status}
-          disabled={isSaving}
-          onChange={(event) => onChangeStatus(order.id, event.target.value)}
-          className="glass-select h-[44px] min-h-[44px] w-full cursor-pointer rounded-full border-0 bg-[#ffffff12] px-[16px] text-[16px] font-medium text-[#f5f7fa] disabled:opacity-60"
-        >
-          {STATUSES.map((statusKey) => (
-            <option
-              key={statusKey}
-              value={statusKey}
-              className="bg-[#151c23] text-[#f5f7fa]"
-            >
-              {STATUS_META[statusKey]?.optionLabel ?? statusKey}
-            </option>
-          ))}
-        </select>
-      </div>
-
-      {/* Figma Kanban Action Row (32:61 / 50:61 / 33:61 / 42:74 / 42:101 / 42:131) */}
-      <div className="flex w-full items-center gap-[8px] pt-[2px]">
+      {/* 1:1 Figma Kanban Action Row (32:61 / 50:61 / 33:61 / 42:74 / 42:101 / 42:131) */}
+      <div
+        onClick={(event) => event.stopPropagation()}
+        className="flex w-full items-center gap-[8px] pt-[4px]"
+      >
         {meta.prevStatus && (
           <button
             type="button"
@@ -207,7 +201,10 @@ function OrderCard({
             data-testid={`btn-prev-status-${order.id}`}
             aria-label={`Kembalikan pesanan ${order.customerName} ke ${meta.prevLabel}`}
             title={`Kembalikan ke ${meta.prevLabel}`}
-            onClick={() => onChangeStatus(order.id, meta.prevStatus)}
+            onClick={(event) => {
+              event.stopPropagation();
+              onChangeStatus(order.id, meta.prevStatus);
+            }}
             className="flex size-[44px] min-h-[44px] shrink-0 cursor-pointer items-center justify-center rounded-full border-0 bg-[#ffffff12] backdrop-blur-[20px] transition-colors hover:bg-[#ffffff1f] disabled:opacity-60"
           >
             <img
@@ -225,7 +222,10 @@ function OrderCard({
             type="button"
             disabled={isSaving}
             data-testid={`btn-next-status-${order.id}`}
-            onClick={() => onChangeStatus(order.id, meta.nextStatus)}
+            onClick={(event) => {
+              event.stopPropagation();
+              onChangeStatus(order.id, meta.nextStatus);
+            }}
             className={`flex min-h-[44px] min-w-0 flex-1 cursor-pointer items-center justify-center rounded-full border-0 px-[16px] text-center text-[12px] leading-[16px] font-medium tracking-[0.1px] transition-opacity hover:opacity-90 disabled:opacity-60 ${meta.nextButtonClass}`}
           >
             {isSaving ? 'Menyimpan...' : meta.nextLabel}
@@ -236,21 +236,8 @@ function OrderCard({
             target="_blank"
             rel="noreferrer"
             data-testid={`btn-kirim-wa-${order.id}`}
+            onClick={(event) => event.stopPropagation()}
             className="flex min-h-[44px] min-w-0 flex-1 items-center justify-center rounded-full border-0 bg-[#6ee7b7] px-[16px] text-center text-[14px] leading-[20px] font-medium text-[#0f172a] transition-opacity hover:opacity-90 lg:text-[12px] lg:leading-[16px] lg:tracking-[0.1px]"
-          >
-            Kirim WA
-          </a>
-        )}
-
-        {meta.nextStatus && (
-          <a
-            href={waHref}
-            target="_blank"
-            rel="noreferrer"
-            data-testid={`btn-kirim-wa-${order.id}`}
-            aria-label={`Kirim WA ke ${order.customerName}`}
-            title="Kirim WA"
-            className="flex min-h-[44px] shrink-0 items-center justify-center rounded-full border-0 bg-[#6ee7b726] px-[14px] text-[12px] leading-[16px] font-medium tracking-[0.1px] text-[#6ee7b7] backdrop-blur-[20px] transition-colors hover:bg-[#6ee7b738]"
           >
             Kirim WA
           </a>
@@ -270,6 +257,7 @@ export function AdminDashboardView({
   onFilterChange = () => {},
   hideHeaderLogout = false,
   initialTab = 'dijemput',
+  initialSelectedOrderId = null,
   onRefresh = () => {},
   onLogout = () => {},
   onChangeStatus = () => {},
@@ -278,7 +266,7 @@ export function AdminDashboardView({
   const [activeTab, setActiveTab] = useState(() =>
     filter && STATUSES.includes(filter) ? filter : initialTab,
   );
-  const [selectedOrderId, setSelectedOrderId] = useState(null);
+  const [selectedOrderId, setSelectedOrderId] = useState(initialSelectedOrderId);
 
   const isControlledFilter = filter !== undefined && filter !== ALL && STATUSES.includes(filter);
   const currentMobileTab = isControlledFilter ? filter : activeTab;
@@ -334,7 +322,7 @@ export function AdminDashboardView({
   return (
     <div
       data-testid="admin-dashboard-page"
-      className="mx-auto flex w-full max-w-[390px] flex-col gap-[20px] px-[20px] pt-[8px] pb-36 lg:max-w-[1280px] lg:gap-[28px] lg:px-[32px] lg:pt-[24px] lg:pb-[80px]"
+      className="mx-auto flex w-full max-w-[420px] flex-col gap-[20px] px-[20px] pt-[8px] pb-36 sm:max-w-[560px] md:px-[48px] lg:max-w-[1440px] lg:gap-[28px] lg:pt-[24px] lg:pb-[80px]"
     >
       {/* Top Section Header — 32:12 Mobile & 42:20 Desktop */}
       <section className="flex w-full items-center justify-between gap-3 lg:items-end">
@@ -371,9 +359,9 @@ export function AdminDashboardView({
             data-testid="admin-btn-undo"
             aria-label="Urungkan perubahan terakhir"
             title="Urungkan perubahan terakhir"
-            className={`flex size-[44px] min-h-[44px] cursor-pointer items-center justify-center rounded-full border-0 bg-[#ffffff12] backdrop-blur-[20px] transition-opacity lg:w-auto lg:gap-[8px] lg:px-[16px] ${
+            className={`flex size-[44px] min-h-[44px] items-center justify-center rounded-full border-0 bg-[#ffffff12] backdrop-blur-[20px] transition-opacity lg:w-auto lg:gap-[8px] lg:px-[16px] ${
               lastUndo && !savingId
-                ? 'opacity-100 hover:bg-[#ffffff1f]'
+                ? 'cursor-pointer opacity-100 hover:bg-[#ffffff1f]'
                 : 'cursor-not-allowed opacity-60'
             }`}
           >
@@ -492,16 +480,6 @@ export function AdminDashboardView({
         </div>
       )}
 
-      {!loading && notice?.type !== 'error' && orders.length === 0 && (
-        <div
-          role="status"
-          data-testid="admin-empty-orders"
-          className="rounded-[24px] border-0 bg-[#ffffff0d] p-[24px] text-center text-[14px] leading-[20px] text-[#9fb0c0] backdrop-blur-[20px]"
-        >
-          Belum ada pesanan.
-        </div>
-      )}
-
       {!loading && orders.length > 0 && isControlledFilter && visibleOrders.length === 0 && (
         <div
           role="status"
@@ -513,9 +491,10 @@ export function AdminDashboardView({
       )}
 
       {/* Kanban Board: 1 Active Column on Mobile, 3 Columns on Desktop (42:46) */}
-      {orders.length > 0 && visibleOrders.length > 0 && (
+      {!loading && !(orders.length > 0 && isControlledFilter && visibleOrders.length === 0) && (
         <section
           aria-label="Papan status pesanan"
+          data-testid="admin-kanban-board"
           className="grid w-full grid-cols-1 gap-[14px] lg:grid-cols-3 lg:items-start lg:gap-[20px]"
         >
           {STATUSES.map((statusKey) => {
@@ -545,9 +524,10 @@ export function AdminDashboardView({
                 </header>
 
                 {columnOrders.length === 0 ? (
-                  <p className="rounded-[24px] border-0 bg-[#ffffff08] p-[20px] text-center text-[13px] leading-[18px] text-[#9fb0c0] lg:hidden">
-                    Tidak ada pesanan pada tahap {meta.label.toLowerCase()}.
-                  </p>
+                  <EmptyColumnCard
+                    label={meta.label}
+                    isBoardEmpty={orders.length === 0}
+                  />
                 ) : (
                   <div className="flex w-full flex-col gap-[14px] lg:gap-[12px]">
                     {columnOrders.map((order) => (
@@ -572,9 +552,9 @@ export function AdminDashboardView({
         <div
           role="status"
           data-testid="admin-undo-toast"
-          className="fixed bottom-[96px] left-1/2 z-40 flex w-[calc(100%-2rem)] max-w-[358px] -translate-x-1/2 items-center justify-between gap-[16px] rounded-full border-0 bg-[#0b1219eb] px-[16px] py-[10px] shadow-[0px_25px_50px_0px_rgba(0,0,0,0.4)] backdrop-blur-[24px] lg:bottom-[32px] lg:w-auto lg:max-w-[480px] lg:bg-[#ffffff12] lg:px-[20px] lg:backdrop-blur-[20px]"
+          className="animate-panel-reveal fixed bottom-[96px] left-1/2 z-40 flex w-[calc(100%-2rem)] max-w-[358px] -translate-x-1/2 items-center justify-between gap-[16px] rounded-full border-0 bg-[#0b1219eb] px-[16px] py-[10px] shadow-[0px_25px_50px_0px_rgba(0,0,0,0.4)] backdrop-blur-[24px] lg:bottom-[32px] lg:w-auto lg:max-w-[480px] lg:bg-[#ffffff12] lg:px-[20px] lg:backdrop-blur-[20px]"
         >
-          <p className="min-w-0 truncate text-[12px] leading-[16px] font-medium tracking-[0.1px] text-[#f5f7fa] lg:text-[14px] lg:leading-[20px] lg:tracking-normal">
+          <p className="min-w-0 whitespace-normal break-words text-[12px] leading-[16px] font-medium tracking-[0.1px] text-[#f5f7fa] lg:text-[14px] lg:leading-[20px] lg:tracking-normal">
             {lastUndo.customerName} dipindahkan ke{' '}
             {STATUS_META[lastUndo.toStatus]?.label ?? lastUndo.toStatus}
           </p>
@@ -602,20 +582,19 @@ export function AdminDashboardView({
               setSelectedOrderId(null);
             }
           }}
-          className="fixed inset-0 z-50 flex items-center justify-center bg-[#00000099] p-[16px] backdrop-blur-[4px] lg:p-[24px]"
+          className="fixed inset-0 z-[60] flex items-center justify-center bg-[#00000099] p-[16px] backdrop-blur-[4px] lg:p-[24px]"
         >
-          <div className="flex w-full max-w-[358px] flex-col gap-[20px] rounded-[24px] border-0 bg-[#151f29eb] p-[20px] shadow-[0px_25px_50px_0px_rgba(0,0,0,0.45)] backdrop-blur-[24px] lg:max-w-[512px] lg:gap-[24px] lg:p-[24px]">
+          <div className="animate-panel-reveal flex w-full max-w-[358px] flex-col gap-[20px] rounded-[24px] border-0 bg-[#ffffff0d] p-[20px] shadow-[0px_25px_50px_0px_rgba(0,0,0,0.4)] backdrop-blur-[20px] lg:max-w-[512px] lg:gap-[24px] lg:p-[24px]">
             <div className="flex w-full items-start justify-between gap-3">
               <div className="flex min-w-0 flex-col gap-[2px] lg:gap-[4px]">
                 <p className="text-[12px] leading-[16px] font-medium tracking-[0.1px] text-[#9fb0c0]">
                   {formatOrderCode(selectedOrder.id)}
                 </p>
-                <h2 className="break-words text-[22px] leading-[28px] font-semibold tracking-[-0.55px] text-[#f5f7fa]">
+                <h2 className="whitespace-normal break-words text-[22px] leading-[28px] font-semibold tracking-[-0.55px] text-[#f5f7fa]">
                   {selectedOrder.customerName}
                 </h2>
-                <p className="break-words text-[14px] leading-[20px] font-normal text-[#9fb0c0]">
+                <p className="whitespace-normal break-words text-[14px] leading-[20px] font-normal text-[#9fb0c0]">
                   {selectedOrder.phone}
-                  {selectedOrder.createdAt ? ` • ${formatOrderTime(selectedOrder.createdAt)}` : ''}
                 </p>
               </div>
 
@@ -636,7 +615,7 @@ export function AdminDashboardView({
                   Layanan
                 </p>
                 <div className="flex w-full items-center justify-between gap-2">
-                  <p className="break-words text-[14px] leading-[20px] font-semibold text-[#f5f7fa]">
+                  <p className="whitespace-normal break-words text-[14px] leading-[20px] font-semibold text-[#f5f7fa]">
                     {describeServiceSummary(selectedOrder.service, selectedOrder.sameDay)
                       .summaryService}
                   </p>
@@ -650,13 +629,16 @@ export function AdminDashboardView({
                 <p className="text-[12px] leading-[16px] font-medium tracking-[0.1px] text-[#9fb0c0]">
                   Alamat Jemput
                 </p>
-                <p className="break-words text-[14px] leading-[20px] font-normal text-[#f5f7fa]">
+                <p className="whitespace-normal break-words text-[14px] leading-[20px] font-normal text-[#f5f7fa]">
                   {selectedOrder.address}
                 </p>
               </div>
 
               {selectedOrder.notes && (
-                <p className="whitespace-pre-line break-words text-[12px] leading-[16px] font-medium tracking-[0.1px]">
+                <p
+                  data-testid="modal-order-notes"
+                  className="whitespace-pre-line break-words text-[12px] leading-[16px] font-medium tracking-[0.1px]"
+                >
                   <span className="text-[#f5f7fa]">Catatan: </span>
                   <span className="text-[#9fb0c0]">{selectedOrder.notes}</span>
                 </p>

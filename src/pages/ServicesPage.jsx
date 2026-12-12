@@ -134,8 +134,6 @@ const SATUAN_CATALOG_CARDS = [
   },
   {
     key: 'jas',
-    eyebrowDesktop: 'Formal',
-    eyebrowHighlight: false,
     titleMobile: 'Jas / Almamater',
     titleDesktop: 'Jas / Almamater',
     tiers: [
@@ -149,8 +147,6 @@ const SATUAN_CATALOG_CARDS = [
   },
   {
     key: 'profesi',
-    eyebrowDesktop: 'Seragam',
-    eyebrowHighlight: false,
     titleMobile: 'Paket Baju Profesi',
     titleDesktop: 'Paket Baju Profesi',
     tiers: [
@@ -164,8 +160,6 @@ const SATUAN_CATALOG_CARDS = [
   },
   {
     key: 'jas-tebal',
-    eyebrowDesktop: 'Eksklusif',
-    eyebrowHighlight: true,
     titleMobile: 'Jas Tebal / Pengantin',
     titleDesktop: 'Jas Tebal / Jas Pengantin',
     tiers: [
@@ -173,8 +167,7 @@ const SATUAN_CATALOG_CARDS = [
         key: '4-hari',
         label: '4 Hari',
         serviceName: 'Jas tebal/jas pengantin 4 hari',
-        subtitleMobile: 'Estimasi 4 hari',
-        subtitleDesktop: 'Estimasi 4 hari — penanganan khusus bahan tebal & busana acara.',
+        subtitle: 'Estimasi 4 hari',
       },
     ],
   },
@@ -479,29 +472,13 @@ export default function ServicesPage({ initialCategory = null }) {
                       }`}
                     >
                       <div className="flex flex-col gap-[4px]">
-                        {card.eyebrowDesktop && (
-                          <p
-                            className={`hidden text-[12px] leading-[16px] font-medium tracking-[0.6px] uppercase lg:block ${
-                              card.eyebrowHighlight ? 'text-[#c5d7e8]' : 'text-[#9fb0c0]'
-                            }`}
-                          >
-                            {card.eyebrowDesktop}
-                          </p>
-                        )}
                         <h3 className="break-words text-[18px] leading-[24px] font-semibold tracking-[-0.45px] text-[#f5f7fa] lg:text-[22px] lg:leading-[28px] lg:tracking-[-0.55px]">
                           <span className="lg:hidden">{card.titleMobile}</span>
                           <span className="hidden lg:inline">{card.titleDesktop}</span>
                         </h3>
-                        {activeTier.subtitleDesktop ? (
-                          <p className="break-words text-[14px] leading-[20px] font-normal text-[#9fb0c0]">
-                            <span className="lg:hidden">{activeTier.subtitleMobile}</span>
-                            <span className="hidden lg:inline">{activeTier.subtitleDesktop}</span>
-                          </p>
-                        ) : (
-                          <p className="break-words text-[14px] leading-[20px] font-normal text-[#9fb0c0]">
-                            {activeTier.subtitle}
-                          </p>
-                        )}
+                        <p className="break-words text-[14px] leading-[20px] font-normal text-[#9fb0c0]">
+                          {activeTier.subtitle}
+                        </p>
                       </div>
 
                       {hasMultipleTiers && (
