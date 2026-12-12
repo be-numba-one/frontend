@@ -1,0 +1,11 @@
+[Unit]
+Description=Cinta Laundry FE auto-deploy (git pull, build, restart)
+After=network-online.target
+Wants=network-online.target
+
+[Service]
+Type=oneshot
+ExecStart=/usr/bin/python3 %h/.local/bin/cinta-pull-deploy.py
+
+[Install]
+WantedBy=default.target
