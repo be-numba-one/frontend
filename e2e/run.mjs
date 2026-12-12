@@ -1,12 +1,13 @@
 // Uji end-to-end alur utama: form pesanan -> database -> dashboard admin -> ubah status -> saring -> chat.
 // Memakai browser Chrome yang sudah terpasang. Lihat e2e/README.md untuk cara menjalankan.
 import { mkdirSync } from 'node:fs';
+import { fileURLToPath } from 'node:url';
 import { chromium } from 'playwright-core';
 
 const FRONT = (process.env.E2E_FRONT_URL ?? '').replace(/\/+$/, '');
 const USER = process.env.E2E_ADMIN_USER ?? '';
 const PASS = process.env.E2E_ADMIN_PASSWORD ?? '';
-const OUT = new URL('./output/', import.meta.url).pathname;
+const OUT = fileURLToPath(new URL('./output/', import.meta.url));
 
 if (process.env.E2E_CONFIRM_TEST_DB !== 'yes') {
   console.error('Uji ini MEMBUAT pesanan nyata di database yang disambungkan backend.\nJalankan hanya terhadap database uji (mis. branch Neon "dev"), lalu isi E2E_CONFIRM_TEST_DB=yes.');
