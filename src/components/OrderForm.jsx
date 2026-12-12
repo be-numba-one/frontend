@@ -287,17 +287,16 @@ export default function OrderForm({
           </div>
         </div>
 
-        {/* Pilih Layanan (46:41 / 51:74) */}
-        <div className="flex flex-col gap-[12px]">
-          <div className="flex items-center justify-between gap-2 px-[4px]">
-            <span className="text-[12px] leading-[16px] font-medium tracking-[0.1px] text-[#9fb0c0]">
+        {/* Pilih Layanan: label di atas, toggle Kiloan | Satuan full-width 50%-50% di bawahnya */}
+        <div className="flex flex-col gap-[10px] lg:gap-[12px]">
+          <div className="flex flex-col gap-[8px]">
+            <span className="px-[4px] text-left text-[12px] leading-[16px] font-medium tracking-[0.1px] text-[#9fb0c0]">
               Pilih Layanan
             </span>
-            {/* 46:45 / 51:78: h-28px p-2px gap-2px rounded-full bg-[#ffffff0f] backdrop-blur-[20px] border-0 */}
             <div
               role="tablist"
               aria-label="Kategori layanan"
-              className="inline-flex items-center gap-[2px] rounded-full border-0 bg-[#ffffff0f] p-[2px] backdrop-blur-[20px]"
+              className="grid h-[44px] min-h-[44px] w-full grid-cols-2 items-center gap-[4px] rounded-full border-0 bg-[#ffffff0f] p-[4px] backdrop-blur-[20px]"
             >
               <button
                 type="button"
@@ -306,7 +305,7 @@ export default function OrderForm({
                 data-testid="tab-kiloan"
                 disabled={loading}
                 onClick={() => updateSelection({ category: 'kiloan' })}
-                className={`h-[24px] cursor-pointer rounded-full border-0 px-[14px] py-[4px] text-[12px] leading-[16px] font-medium tracking-[0.1px] transition-colors ${
+                className={`flex h-full w-full cursor-pointer items-center justify-center rounded-full border-0 px-[16px] text-center text-[12px] leading-[16px] font-medium tracking-[0.1px] transition-colors lg:text-[14px] lg:leading-[20px] lg:tracking-normal ${
                   selection.category === 'kiloan'
                     ? 'bg-[#ffffff26] text-[#f5f7fa]'
                     : 'bg-transparent text-[#9fb0c0] hover:text-[#f5f7fa]'
@@ -321,7 +320,7 @@ export default function OrderForm({
                 data-testid="tab-satuan"
                 disabled={loading}
                 onClick={() => updateSelection({ category: 'satuan' })}
-                className={`h-[24px] cursor-pointer rounded-full border-0 px-[14px] py-[4px] text-[12px] leading-[16px] font-medium tracking-[0.1px] transition-colors ${
+                className={`flex h-full w-full cursor-pointer items-center justify-center rounded-full border-0 px-[16px] text-center text-[12px] leading-[16px] font-medium tracking-[0.1px] transition-colors lg:text-[14px] lg:leading-[20px] lg:tracking-normal ${
                   selection.category === 'satuan'
                     ? 'bg-[#ffffff26] text-[#f5f7fa]'
                     : 'bg-transparent text-[#9fb0c0] hover:text-[#f5f7fa]'
